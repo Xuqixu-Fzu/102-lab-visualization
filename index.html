@@ -26,20 +26,37 @@
 <noscript>此页需要浏览器启用 JavaScript。</noscript>
 </main>
 <main id="suspensionPage" hidden>
+<section class="panel suspConfig" aria-label="悬架实验配置">
+ <div class="suspConfigHead"><div class="overline">RIG CONFIGURATION / 实验配置</div><p id="suspConfigDesc">中央三缸串联：负载缸、悬架缸与路况缸。</p></div>
+ <div class="seg suspConfigSelect" role="group" aria-label="切换实验配置">
+  <button id="suspCfgThree" type="button" aria-pressed="true"><b>三缸</b><span>中央串联</span></button>
+  <button id="suspCfgFive" type="button" aria-pressed="false"><b>五缸</b><span>左右双支路</span></button>
+ </div>
+</section>
 <section class="workspace">
-<div class="model panel"><div class="toolbar"><div><div class="overline">01 / 悬架台架</div><h2>定载 · 补偿 · 路况输入</h2></div><div class="seg"><button id="suspOverall" type="button">台架全景</button><button id="suspDetail" type="button">三缸特写</button></div></div>
-<div class="scene suspScene"><canvas id="suspCanvas" aria-label="真实悬架 CAD 的单缸伸缩展示"></canvas><div id="suspError" role="status" hidden></div><div class="scenePill" id="suspPill">102 原页装配 · 三缸关系示意</div><div class="benchRoles"><span>上 · 负载缸 <b>定载定中</b></span><span>中 · 悬架缸 <b>反向补偿</b></span><span>下 · 路况缸 <b>正弦输入</b></span></div></div>
+<div class="model panel"><div class="toolbar"><div><div class="overline">01 / 悬架台架</div><h2 id="suspViewTitle">中央三缸 · 联动</h2></div><div class="seg"><button id="suspOverall" type="button">台架全景</button><button id="suspDetail" type="button">工作部位特写</button></div></div>
+<div class="scene suspScene"><canvas id="suspCanvas" aria-label="悬架台架 CAD 与合成驱动下的机构联动"></canvas><div id="suspError" role="status" hidden></div><div class="scenePill" id="suspPill">102 原页装配 · 三缸关系示意</div><div id="suspBenchRoles" class="benchRoles"><span>上 · 负载缸 <b>定载定中</b></span><span>中 · 悬架缸 <b>反向补偿</b></span><span>下 · 路况缸 <b>正弦输入</b></span></div></div>
 <div class="sceneFoot"><span>拖动改变视角 · 滚轮缩放</span><span id="suspModelNote">正弦路况为输入；上缸保持中位，中缸反向补偿。</span></div></div>
-<div class="panel signals"><div class="overline">02 / 演示读数</div><h2 id="suspAxisTitle">悬架缸</h2><div class="signal suspStroke"><span>底部路况缸位移 · 相对中位</span><strong id="suspStroke">—</strong><small>mm</small></div><div class="seg suspControls"><button id="suspPlay" type="button" class="primary">▶ 播放</button><button id="suspReset" type="button">归零</button><button id="suspPeak" type="button">正峰</button><button id="suspTrough" type="button">负峰</button></div><div class="benchStatus"><div><span>悬架缸相对行程</span><strong id="suspMid">—</strong> mm</div><div><span>上端偏离中位</span><strong id="suspUpper">0.00</strong> mm</div></div><div id="topLoadState" class="topLoadState">上部负载缸保持中位 · 恒定负载示意，不设额定值</div>
+<div class="panel signals"><div class="overline">02 / 演示读数</div><h2 id="suspAxisTitle">悬架缸</h2><div id="suspThreeStroke" class="signal suspStroke"><span>底部路况缸位移 · 相对中位</span><strong id="suspStroke">—</strong><small>mm</small></div><div class="seg suspControls"><button id="suspPlay" type="button" class="primary">▶ 播放</button><button id="suspReset" type="button">归零</button><button id="suspPeak" type="button">正峰</button><button id="suspTrough" type="button">负峰</button></div><div id="suspThreeReads"><div class="benchStatus"><div><span>悬架缸相对行程</span><strong id="suspMid">—</strong> mm</div><div><span>上端偏离中位</span><strong id="suspUpper">0.00</strong> mm</div></div><div id="topLoadState" class="topLoadState">上部负载缸保持中位 · 恒定负载示意，不设额定值</div>
 <div class="pressureRegion"><h3>中缸双腔压力</h3><p>合成示意。高低每对单独比较；趋势线颜色只识别测点。</p><div class="pressGrid">
 <div class="signal chamberCard" id="suspA"><span>示意 A 腔</span><strong id="suspPA">—</strong><small>bar</small><em id="suspRoleA">—</em></div>
 <div class="signal chamberCard" id="suspB"><span>示意 B 腔</span><strong id="suspPB">—</strong><small>bar</small><em id="suspRoleB">—</em></div></div>
 <div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale" title="同组较高：颜色随压力加深"></i><i class="lowScale" title="同组较低：颜色随压力加深"></i></div><span data-pmax>55 bar</span></div>
 </div>
-<div class="suspBoundary"><div class="pLabeled"><span>路况缸示意压力</span><div class="pChipGroup" id="suspRoadP"></div></div><b>演示数据 · 非实测</b><span>双腔压力、位移同步生成，用来验证模型显示；不用于评估台架出力、动态特性或允许行程。</span></div>
+<div class="suspBoundary"><div class="pLabeled"><span>路况缸示意压力</span><div class="pChipGroup" id="suspRoadP"></div></div><b>演示数据 · 非实测</b><span>双腔压力、位移同步生成，用来验证模型显示；不用于评估台架出力、动态特性或允许行程。</span></div></div>
+<div id="suspFiveReads" hidden>
+ <div class="topLoadState">中央负载缸与上端保持中位 · <strong id="suspFiveUpper">0.00</strong> mm</div>
+ <article class="branchCard"><div class="branchHead"><h3>左路</h3><span>合成输入</span></div><div class="benchStatus"><div><span>路况缸位移</span><strong id="suspLeftRoad">—</strong> mm</div><div><span>悬架缸相对行程</span><strong id="suspLeftMid">—</strong> mm</div></div>
+  <div class="pLabeled"><span>悬架缸</span><div class="pChipGroup" id="suspLeftMidP"></div></div><div class="pLabeled"><span>路况缸</span><div class="pChipGroup" id="suspLeftRoadP"></div></div></article>
+ <article class="branchCard"><div class="branchHead"><h3>右路</h3><span>合成输入</span></div><div class="benchStatus"><div><span>路况缸位移</span><strong id="suspRightRoad">—</strong> mm</div><div><span>悬架缸相对行程</span><strong id="suspRightMid">—</strong> mm</div></div>
+  <div class="pLabeled"><span>悬架缸</span><div class="pChipGroup" id="suspRightMidP"></div></div><div class="pLabeled"><span>路况缸</span><div class="pChipGroup" id="suspRightRoadP"></div></div></article>
+ <div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale"></i><i class="lowScale"></i></div><span data-pmax>55 bar</span></div>
+ <div class="suspBoundary"><b>演示数据 · 非实测</b><span>每个缸的双腔单独比较。导向件取自 CAD；黄色限位环仅表示限位位置，不是实物零件、允许行程或安全限值。</span></div>
+</div>
 </div></section>
 <section class="panel timeline">
-<div class="toolbar"><div><div class="overline">03 / 同步演示</div><h2>路况输入、悬架补偿与负载中位</h2></div><div class="clock"><b id="suspTime">0.000</b><span> s · 演示时间</span></div></div>
+<div class="toolbar"><div><div class="overline">03 / 同步演示</div><h2 id="suspChartTitle">路况输入、悬架补偿与负载中位</h2></div><div class="clock"><b id="suspTime">0.000</b><span> s · 演示时间</span></div></div>
+<div id="suspChartLegend" class="suspChartLegend" aria-label="趋势图曲线"></div>
 <canvas id="suspChart" aria-label="演示位移与 A/B 双腔压力趋势"></canvas>
 <div class="sliderRow"><input id="suspSeek" type="range" min="0" max="1200" value="0" aria-label="悬架演示时间轴"></div>
 <div class="controls"><label class="rate">倍速 <select id="suspRate" aria-label="悬架回放速度"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select></label><span id="suspRecords"></span></div>

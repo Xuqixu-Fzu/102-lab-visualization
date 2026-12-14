@@ -124,10 +124,48 @@ function makeVerticalTube(conf,lo,hi,radius) {
 }
 
 
+// Centers of the two pairs of CAD clevis eyes, in display metres.
+// Five-cylinder layout = existing upper load cylinder + two side branches.
+const dualSuspensionGeometry=Object.freeze({
+ left:{lower:[-.365807347,1.046035,0],upper:[-.289037,1.689579,0],road:{x:-.365807347,z:0,lo:.336,hi:.865,divider:.616,radius:.074}},
+ right:{lower:[.434192653,1.090440,-.001],upper:[.343645,1.689579,-.001],road:{x:.434192653,z:0,lo:.336,hi:.865,divider:.661,radius:.074}}
+});
+const dualUnused=new Set(['cyl-bottom-body','cyl-bottom-rod','cyl-mid-body','cyl-mid-rod']);
+const dualGuidePositions=[-.500807347,.569192653];
+function fiveCylinderPose(f){
+ const offsets={'cyl-top-body':0,'cyl-top-rod':0,'carriage-upper':0}, transforms={},branches={};
+ for(const side of ['left','right']){
+  const g=dualSuspensionGeometry[side], x=Number.isFinite(f[side]?.roadMm)?f[side].roadMm:0,y=x*.001;
+  const mounted=[g.lower[0],g.lower[1]+y,g.lower[2]],zero=sub(g.upper,g.lower),line=sub(g.upper,mounted);
+  const roll=Math.atan2(line[1],line[0])-Math.atan2(zero[1],zero[0]);
+  const len=Math.hypot(...line),relativeMm=(len-Math.hypot(...zero))*1000;
+  offsets['cyl-'+side+'-rod']=y;offsets['clevis-'+side+'-lower']=y;
+  transforms['cyl-'+side+'-link-body']={roll,pivot:g.lower,y};
+  transforms['cyl-'+side+'-link-rod']={roll,pivot:g.upper,y:0};
+  branches[side]={roadMm:x,lower:mounted,upper:g.upper.slice(),axis:nrm(line),relativeMm,spanM:len,
+   barrelPinWorld:mounted.slice(),rodPinWorld:g.upper.slice(),roadRodY:y,roadBodyY:0};
+ }
+ return {configuration:'five',offsets,transforms,branches,upperNeutralMm:0,loadingRodY:0,loadingBodyY:0,carrierY:0};
+}
+// Geometry for the inclined side-cylinder cutaway, using the very same pin-to-pin axis as the CAD parts.
+function inclinedFluidTube(origin,axis,lo,hi,radius){
+ const v=[],side=[axis[1],-axis[0],0],z=[0,0,1],segments=32;
+ const pos=(d,a)=>origin.map((x,i)=>x+axis[i]*d+radius*(side[i]*Math.cos(a)+z[i]*Math.sin(a)));
+ const normal=a=>side.map((x,i)=>x*Math.cos(a)+z[i]*Math.sin(a));
+ const tri=(p,q,r,a,b,c)=>v.push(...p,...a,...q,...b,...r,...c);
+ const floor=origin.map((x,i)=>x+lo*axis[i]),ceil=origin.map((x,i)=>x+hi*axis[i]),down=axis.map(x=>-x);
+ for(let i=0;i<segments;i++){
+  const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments,la=pos(lo,a),lb=pos(lo,b),ha=pos(hi,a),hb=pos(hi,b),na=normal(a),nb=normal(b);
+  tri(la,lb,hb,na,nb,nb);tri(la,hb,ha,na,nb,na);tri(floor,la,lb,down,down,down);tri(ceil,hb,ha,axis,axis,axis);
+ }
+ return new Float32Array(v);
+}
+
 /* One ideal kinematic demonstration, not suspension dynamics:
    road piston carries the middle barrel; the upper load interface and
    middle piston stay at their original CAD coordinates. */
 function suspensionPose(f){
+ if(f.configuration==='five')return fiveCylinderPose(f);
  const v=Number.isFinite(f.roadMm)?f.roadMm:0, y=v*.001;
  const offsets={'cyl-bottom-rod':y,'cyl-mid-body':y,'cyl-mid-rod':0,'cyl-top-body':0,'cyl-top-rod':0,'carriage-upper':0};
  return {offsets,roadBodyY:0,roadRodY:y,midBodyY:y,midRodY:0,loadingBodyY:0,loadingRodY:0,
@@ -140,12 +178,12 @@ function create(canvas,option={}){
  function shader(type,src){const x=gl.createShader(type);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x;}
  const prog=gl.createProgram();
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,
- 'attribute vec3 p,n; uniform vec3 right,up,eye,center,rigOffset; uniform vec2 sc,rot,pivot,shift,rigSpin; uniform float farD,shiftY; varying vec3 nor; void main(){vec2 xz=p.xz-pivot; vec2 xz2=vec2(rot.x*xz.x-rot.y*xz.y,rot.y*xz.x+rot.x*xz.y)+pivot+shift; vec2 world=vec2(rigSpin.x*xz2.x-rigSpin.y*xz2.y,rigSpin.y*xz2.x+rigSpin.x*xz2.y); vec3 q=vec3(world.x,p.y+shiftY,world.y)+rigOffset-center; vec2 localN=vec2(rot.x*n.x-rot.y*n.z,rot.y*n.x+rot.x*n.z); nor=vec3(rigSpin.x*localN.x-rigSpin.y*localN.y,n.y,rigSpin.y*localN.x+rigSpin.x*localN.y); gl_Position=vec4(dot(right,q)*sc.x,dot(up,q)*sc.y,-dot(eye,q)/farD,1.0);}'));
+ 'attribute vec3 p,n; uniform vec3 right,up,eye,center,rigOffset; uniform vec2 sc,rot,pivot,shift,rigSpin,partRoll,partPivot; uniform float farD,shiftY; varying vec3 nor; void main(){vec2 xy=p.xy-partPivot; vec2 pxy=vec2(partRoll.x*xy.x-partRoll.y*xy.y,partRoll.y*xy.x+partRoll.x*xy.y)+partPivot;vec3 pp=vec3(pxy,p.z);vec2 nn0=vec2(partRoll.x*n.x-partRoll.y*n.y,partRoll.y*n.x+partRoll.x*n.y);vec3 nn=vec3(nn0,n.z);vec2 xz=pp.xz-pivot; vec2 xz2=vec2(rot.x*xz.x-rot.y*xz.y,rot.y*xz.x+rot.x*xz.y)+pivot+shift; vec2 world=vec2(rigSpin.x*xz2.x-rigSpin.y*xz2.y,rigSpin.y*xz2.x+rigSpin.x*xz2.y); vec3 q=vec3(world.x,pp.y+shiftY,world.y)+rigOffset-center; vec2 localN=vec2(rot.x*nn.x-rot.y*nn.z,rot.y*nn.x+rot.x*nn.z); nor=vec3(rigSpin.x*localN.x-rigSpin.y*localN.y,nn.y,rigSpin.y*localN.x+rigSpin.x*localN.y); gl_Position=vec4(dot(right,q)*sc.x,dot(up,q)*sc.y,-dot(eye,q)/farD,1.0);}'));
  gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,
  'precision mediump float; uniform vec3 tint; uniform float plain,opacity,fluid; varying vec3 nor; void main(){float z=length(nor); vec3 n=normalize(nor+vec3(.0001)); float light=.48+.38*max(0.,dot(n,normalize(vec3(.3,.88,.55))))+.22*max(0.,dot(n,normalize(vec3(-.55,.45,-.55)))); float shade=fluid>.5?.91+.09*max(0.,dot(n,normalize(vec3(.35,.64,.7)))):light; gl_FragColor=vec4(tint*(plain>0.5||z<.01?1.:shade),opacity);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);
- const attrib=['p','n'].map(x=>gl.getAttribLocation(prog,x)), u={}; for(const x of ['right','up','eye','center','sc','rot','pivot','shift','farD','tint','plain','opacity','fluid','shiftY','rigOffset','rigSpin'])u[x]=gl.getUniformLocation(prog,x);
+ const attrib=['p','n'].map(x=>gl.getAttribLocation(prog,x)), u={}; for(const x of ['right','up','eye','center','sc','rot','pivot','shift','farD','tint','plain','opacity','fluid','shiftY','rigOffset','rigSpin','partRoll','partPivot'])u[x]=gl.getUniformLocation(prog,x);
  const upload=(o)=>{const arr=o.vertices||new Float32Array(decode(o.data));if (!(arr instanceof Float32Array)||arr.length%6!==0)throw new Error('Invalid CAD buffer');const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);let yMin=Infinity;if(o.c==='tire'&&(o.g==='left'||o.g==='right'))for(let i=1;i<arr.length;i+=6)yMin=Math.min(yMin,arr[i]);return {g:o.g,c:o.c,len:arr.length/6,buf,yMin};};
  const dynamic=option.noDefault?[]:window.CAD_MESHES.map(upload);const staticMeshes={};
  const steerMin=Math.min(...dynamic.filter(m=>m.c==='tire').map(m=>m.yMin));const steerGrounding=Number.isFinite(steerMin)?-steerMin:0;
@@ -183,28 +221,46 @@ function create(canvas,option={}){
    });
   }
 
-  function one(m,lines=false,color=null,alpha=1,yShift=0,fluid=false){
+  function one(m,lines=false,color=null,alpha=1,yShift=0,fluid=false,part=null){
    const v=ps[m.g]||ps.fixed;gl.uniform2f(u.rot,Math.cos(v.a),Math.sin(v.a));gl.uniform2fv(u.pivot,v.p);gl.uniform2fv(u.shift,v.s);
-   gl.uniform3fv(u.tint,color||(palette[m.c]||palette.steel));gl.uniform1f(u.plain,lines?1:0);gl.uniform1f(u.opacity,alpha);gl.uniform1f(u.fluid,fluid?1:0);gl.uniform1f(u.shiftY,yShift);gl.uniform3fv(u.rigOffset,rigOffset);gl.uniform2fv(u.rigSpin,rotRig);
+   gl.uniform3fv(u.tint,color||(palette[m.c]||palette.steel));gl.uniform1f(u.plain,lines?1:0);gl.uniform1f(u.opacity,alpha);gl.uniform1f(u.fluid,fluid?1:0);gl.uniform1f(u.shiftY,part?part.y:yShift);gl.uniform2f(u.partRoll,part?Math.cos(part.roll):1,part?Math.sin(part.roll):0);gl.uniform2f(u.partPivot,part?part.pivot[0]:0,part?part.pivot[1]:0);gl.uniform3fv(u.rigOffset,rigOffset);gl.uniform2fv(u.rigSpin,rotRig);
    gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);attrib.forEach((p,i)=>{gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,3,gl.FLOAT,false,24,i*12);});
    gl.drawArrays(lines?gl.LINES:gl.TRIANGLES,0,m.len);
   }
 
 
   function renderSuspensionScene(){
-   const movement=suspensionPose(suspFrame);
-   const lengths=[
+   const movement=suspensionPose(suspFrame),five=movement.configuration==='five';
+   const lengths=five?['left','right'].flatMap(side=>{
+    const g=dualSuspensionGeometry[side],m=movement.branches[side],f=suspFrame[side];
+    return [
+     {group:'cyl-'+side+'-body',cfg:g.road,body:0,piston:m.roadRodY,pair:mapPair(f?.roadPA,f?.roadPB)},
+     {group:'cyl-'+side+'-link-body',axis:m.axis,pin:m.lower,radius:.033,lo:.058,hi:.451,split:.255+m.relativeMm*.001,pair:mapPair(f?.pA,f?.pB)}
+    ];
+   }):[
     {group:'cyl-bottom-body',cfg:suspConfig.road,body:0,piston:movement.roadRodY,pair:mapPair(suspFrame.roadPA,suspFrame.roadPB)},
     {group:'cyl-mid-body',cfg:suspConfig.mid,body:movement.midBodyY,piston:0,pair:mapPair(suspFrame.pA,suspFrame.pB)}
    ];
    const shells=[], ghost=[];
    for(const m of staticMeshes[suspensionStatic]){
     const dz=movement.offsets[m.g]||0;
+    if(five&&dualUnused.has(m.g))continue;
     if(lengths.some(c=>c.group===m.g))shells.push(m);
-    else if((m.g||'').includes('-link-'))ghost.push(m);
-    else one(m,false,m.g==='cyl-top-body'?[.54,.65,.69]:null,1,dz);
+    else if(!five&&(m.g||'').includes('-link-'))ghost.push(m);
+    else one(m,false,m.g==='cyl-top-body'?[.54,.65,.69]:null,1,dz,false,movement.transforms?.[m.g]);
+   }
+   function drawTube(v,col,fluid){
+    gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer.buf);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);
+    cutBuffer.g='fixed';cutBuffer.len=v.length/6;one(cutBuffer,false,col,1,0,fluid);
    }
    for(const c of lengths){
+    if(c.axis){
+     const gap=.006,split=clamp(c.split,c.lo+.028,c.hi-.028);
+     drawTube(inclinedFluidTube(c.pin,c.axis,c.lo,split-gap,c.radius),c.pair[0].tint,true);
+     drawTube(inclinedFluidTube(c.pin,c.axis,split+gap,c.hi,c.radius),c.pair[1].tint,true);
+     drawTube(inclinedFluidTube(c.pin,c.axis,split-gap,split+gap,c.radius*1.03),[.62,.68,.72],false);
+     continue;
+    }
     const cfg=c.cfg,gap=.0075,lo=cfg.lo+c.body,hi=cfg.hi+c.body,split=clamp(cfg.divider+c.piston,lo+.029,hi-.029);
     const pipe=(l,h,r,col,fluid=true)=>{
      const v=makeVerticalTube(cfg,l,h,r);gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer.buf);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);
@@ -215,9 +271,13 @@ function create(canvas,option={}){
     pipe(split+gap,hi,cfg.radius,c.pair[1].tint);
     pipe(split-gap,split+gap,cfg.radius*1.02,[.62,.68,.72],false);
    }
+   // CAD guide rods are already in the assembly. Amber collars mark schematic limits, not original hardware.
+   if(five)for(const x of dualGuidePositions)for(const y of [1.795,2.072]){
+    drawTube(makeVerticalTube({x,z:0},y-.011,y+.011,.044),[.86,.66,.26],false);
+   }
    gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
    ghost.forEach(m=>one(m,false,[.44,.56,.60],.35));
-   shells.forEach(m=>one(m,false,[.66,.78,.84],.105,movement.offsets[m.g]||0));
+   shells.forEach(m=>one(m,false,[.66,.78,.84],.105,movement.offsets[m.g]||0,false,movement.transforms?.[m.g]));
    gl.disable(gl.BLEND);gl.depthMask(true);
    return;
   }
@@ -258,7 +318,7 @@ function create(canvas,option={}){
   if(!suspConfig)return;
   active=suspensionStatic;zoom=1;
   if(mode==='detail'){
-   center=[suspConfig.mid.x,1.54,suspConfig.mid.z];span=3.65;yaw=2.72;pitch=.18;
+   center=[suspConfig.mid.x,1.54,suspConfig.mid.z];span=3.65;yaw=suspFrame.configuration==='five'?3.07:2.72;pitch=suspFrame.configuration==='five'?.13:.18;
   }else{
    const lo=suspBounds.min,hi=suspBounds.max;center=mult(plus(lo,hi),.5);span=Math.max(...sub(hi,lo))*1.65;yaw=2.64;pitch=.32;
   }
@@ -283,6 +343,6 @@ function create(canvas,option={}){
 
  return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom}),mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
-window.CADRenderer={create,decode,pose,heat,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,pressureDisplay};
+window.CADRenderer={create,decode,pose,heat,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);
 })();
