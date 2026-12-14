@@ -104,5 +104,5 @@ window.combinedController={enter,pause,chooseRig,viewTo};
 window.combinedInspect=()=>({ready:Boolean(renderer&&parts),index,playing,preset,rig,sourceParts:parts?.parts,turnTriangles:renderer?.triangleCount,last,
  movement:last?CADRenderer.suspensionPose(last.suspension):null,
  cameraCount:1,camera:renderer?.combinedViewInfo(),canvasCount:document.querySelectorAll('#combinedPage .scene canvas').length});
-applyRig();window.showLabView(search.get('tab')||'combined');
+applyRig();window.showLabView(search.get('tab')||'corner');
 })();
