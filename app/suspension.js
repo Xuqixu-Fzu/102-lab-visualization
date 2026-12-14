@@ -12,7 +12,7 @@ const fiveData=Array.from({length:n},(_,i)=>{
  const signal=(d,v)=>({roadMm:Math.abs(d)<1e-12?0:d,pA:27-8*Math.cos(v)+2*Math.sin(v),pB:23+7*Math.cos(v)-2*Math.sin(v),roadPA:29+9*Math.cos(v)+2*Math.sin(v),roadPB:24-7*Math.cos(v)-2*Math.sin(v)});
  const left=signal(27*Math.sin(u),u),right=signal(20*(.38*Math.sin(u)+.62*Math.sin(2*u)),2*u+.47);
  const pose=CADRenderer.suspensionPose({configuration:'five',left,right});
- return {configuration:'five',i,t,loadMm:0,left:{...left,midRelMm:pose.branches.left.relativeMm},right:{...right,midRelMm:pose.branches.right.relativeMm}};
+ return {configuration:'five',i,t,loadMm:pose.upperRelativeMm,left:{...left,midRelMm:pose.branches.left.relativeMm},right:{...right,midRelMm:pose.branches.right.relativeMm}};
 });
 const spec={
  three:{
@@ -25,11 +25,11 @@ const spec={
  },
  five:{
   title:'五缸 · 左右双支路',axis:'双路输入与补偿',desc:'中央负载缸 + 左右悬架缸 + 左右路况缸。',
-  subtitle:'左右路况分别输入，两侧悬架缸沿各自铰点补偿，上部负载缸保持中位。',
-  detail:'中央负载缸 · 双悬架缸 · 双路况缸',overall:'102 CAD 装配 · 五缸双路',chart:'左右路况、悬架补偿与负载中位',
-  groups:[['上 · 负载缸','中位'],['左右斜置 · 悬架缸','分别补偿'],['左右竖置 · 路况缸','独立输入'],['黄色环','限位示意']],
-  note:'双侧按既有铰点联动。CAD 导向件保留，黄色环为限位位置示意。',
-  channels:[['左路况','#137f75',f=>f.left.roadMm],['右路况','#345a9c',f=>f.right.roadMm],['左补偿','#795eb5',f=>f.left.midRelMm],['右补偿','#9c690c',f=>f.right.midRelMm],['负载中位','#3e505b',f=>f.loadMm]]
+  subtitle:'左右路况分别输入；上滑台与负载杆沿固定导杆随动，由中位起步。',
+  detail:'共用上滑台可移动 · 导杆固定',overall:'102 CAD 装配 · 五缸双路',chart:'左右路况、悬架缸行程与上滑台位移',
+  groups:[['上 · 负载缸','缸体固定 · 杆随动'],['左右斜置 · 悬架缸','上下铰随动'],['左右竖置 · 路况缸','独立输入'],['橙环：活动滑套','浅色刻线：示意边界']],
+  note:'上滑台、负载杆和两侧上铰同移；原 CAD 导杆固定，行程边界仅作演示。',
+  channels:[['左路况','#137f75',f=>f.left.roadMm],['右路况','#345a9c',f=>f.right.roadMm],['左补偿','#795eb5',f=>f.left.midRelMm],['右补偿','#9c690c',f=>f.right.midRelMm],['上滑台','#a14f23',f=>f.loadMm]]
  }
 };
 const query=new URL(location.href).searchParams;
@@ -94,7 +94,7 @@ function draw(i){
  current=Math.max(0,Math.min(n-1,i));const f=activeData()[current];
  seek.value=String(current);$('suspTime').textContent=f.t.toFixed(3);
  if(rig==='five'){
-  $('suspFiveUpper').textContent=f.loadMm.toFixed(2);
+  $('suspFiveUpper').textContent=(f.loadMm>.004?'+':'')+f.loadMm.toFixed(2);
   for(const [raw,label] of [['left','Left'],['right','Right']]){
    const b=f[raw];$('susp'+label+'Road').textContent=b.roadMm.toFixed(2);$('susp'+label+'Mid').textContent=b.midRelMm.toFixed(2);
    PD.chips($('susp'+label+'MidP'),['A','B'],[b.pA,b.pB]);

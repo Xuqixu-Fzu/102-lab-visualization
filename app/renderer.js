@@ -132,20 +132,29 @@ const dualSuspensionGeometry=Object.freeze({
 });
 const dualUnused=new Set(['cyl-bottom-body','cyl-bottom-rod','cyl-mid-body','cyl-mid-rod']);
 const dualGuidePositions=[-.500807347,.569192653];
+const dualTravelLimitMm=20, dualGuideBearingY=1.931579;
 function fiveCylinderPose(f){
- const offsets={'cyl-top-body':0,'cyl-top-rod':0,'carriage-upper':0}, transforms={},branches={};
+ // Common-mode demo input gives free slider travel with a smooth illustrative bound.
+ // CAD guides and upper load barrel are fixed; the carriage starts at neutral, not mechanically locked.
+ const inputs=['left','right'].map(k=>Number.isFinite(f[k]?.roadMm)?f[k].roadMm:0);
+ const upperRelativeMm=dualTravelLimitMm*Math.tanh(.90*(inputs[0]+inputs[1])/(2*dualTravelLimitMm));
+ const carrierY=upperRelativeMm*.001;
+ const offsets={'cyl-top-body':0,'cyl-top-rod':carrierY,'carriage-upper':carrierY,
+  'clevis-left-upper':carrierY,'clevis-right-upper':carrierY}, transforms={},branches={};
  for(const side of ['left','right']){
   const g=dualSuspensionGeometry[side], x=Number.isFinite(f[side]?.roadMm)?f[side].roadMm:0,y=x*.001;
-  const mounted=[g.lower[0],g.lower[1]+y,g.lower[2]],zero=sub(g.upper,g.lower),line=sub(g.upper,mounted);
+  const mounted=[g.lower[0],g.lower[1]+y,g.lower[2]],upper=[g.upper[0],g.upper[1]+carrierY,g.upper[2]],zero=sub(g.upper,g.lower),line=sub(upper,mounted);
   const roll=Math.atan2(line[1],line[0])-Math.atan2(zero[1],zero[0]);
   const len=Math.hypot(...line),relativeMm=(len-Math.hypot(...zero))*1000;
   offsets['cyl-'+side+'-rod']=y;offsets['clevis-'+side+'-lower']=y;
   transforms['cyl-'+side+'-link-body']={roll,pivot:g.lower,y};
-  transforms['cyl-'+side+'-link-rod']={roll,pivot:g.upper,y:0};
-  branches[side]={roadMm:x,lower:mounted,upper:g.upper.slice(),axis:nrm(line),relativeMm,spanM:len,
-   barrelPinWorld:mounted.slice(),rodPinWorld:g.upper.slice(),roadRodY:y,roadBodyY:0};
+  transforms['cyl-'+side+'-link-rod']={roll,pivot:g.upper,y:carrierY};
+  branches[side]={roadMm:x,lower:mounted,upper,axis:nrm(line),relativeMm,spanM:len,
+   barrelPinWorld:mounted.slice(),rodPinWorld:upper.slice(),roadRodY:y,roadBodyY:0};
  }
- return {configuration:'five',offsets,transforms,branches,upperNeutralMm:0,loadingRodY:0,loadingBodyY:0,carrierY:0};
+ return {configuration:'five',offsets,transforms,branches,upperNeutralMm:0,upperRelativeMm,travelLimitMm:dualTravelLimitMm,loadingRodY:carrierY,loadingBodyY:0,carrierY,
+  guideDatumY:dualGuideBearingY,guideFollowerY:dualGuideBearingY+carrierY,guideRailOffsetsY:[0,0],
+  guideBoundsY:[dualGuideBearingY-dualTravelLimitMm*.001,dualGuideBearingY+dualTravelLimitMm*.001]};
 }
 // Geometry for the inclined side-cylinder cutaway, using the very same pin-to-pin axis as the CAD parts.
 function inclinedFluidTube(origin,axis,lo,hi,radius){
@@ -271,9 +280,17 @@ function create(canvas,option={}){
     pipe(split+gap,hi,cfg.radius,c.pair[1].tint);
     pipe(split-gap,split+gap,cfg.radius*1.02,[.62,.68,.72],false);
    }
-   // CAD guide rods are already in the assembly. Amber collars mark schematic limits, not original hardware.
-   if(five)for(const x of dualGuidePositions)for(const y of [1.795,2.072]){
-    drawTube(makeVerticalTube({x,z:0},y-.011,y+.011,.044),[.86,.66,.26],false);
+   // CAD guides stay fixed. Highlight the actual sliding bearings on the carriage.
+   // Thin neighboring grey marks indicate the synthetic travel reference, not CAD hard stops.
+   if(five)for(const x of dualGuidePositions){
+    const y=movement.guideFollowerY, gaugeX=x+(x<0?-.108:.108);
+    drawTube(makeVerticalTube({x,z:0},y-.008,y+.008,.060),[.93,.67,.22],false);
+    const [lo,hi]=movement.guideBoundsY;
+    drawTube(makeVerticalTube({x:gaugeX,z:.015},lo-.009,hi+.009,.005),[.49,.66,.72],false);
+    for(const edge of [lo,hi]){
+     drawTube(makeVerticalTube({x:gaugeX,z:.015},edge-.0028,edge+.0028,.013),[.69,.80,.82],false);
+    }
+    drawTube(makeVerticalTube({x:gaugeX,z:.015},y-.0033,y+.0033,.014),[.93,.67,.22],false);
    }
    gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
    ghost.forEach(m=>one(m,false,[.44,.56,.60],.35));
