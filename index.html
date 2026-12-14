@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=pressure6"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=hall7"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -96,6 +96,11 @@
    <span class="suspMarker" data-part="leftRoad" data-side="left" hidden>左路况缸</span>
    <span class="suspMarker" data-part="rightRoad" data-side="right" hidden>右路况缸</span>
   </div>
+  <div class="recordMarkers">
+   <svg class="recordLines" aria-hidden="true"><path id="spLeader" hidden></path><path id="sphLeader" hidden></path></svg>
+   <div id="comboSpLabel" class="recPressure" title="转向互联油路的原始测点，未标定各缸腔位" hidden><small>转向互联油路 · bar</small><div class="rpValues"><span>sp1 <b>—</b></span><span>sp2 <b>—</b></span></div></div>
+   <div id="comboSphLabel" class="recPressure" title="横拉杆缸原始测点，未标定各缸腔位" hidden><small>横拉杆缸 · bar</small><div class="rpValues"><span>sph1 <b>—</b></span><span>sph2 <b>—</b></span></div></div>
+  </div>
   <div class="rigPills"><span id="comboTagSteer" title="压力测点未标定到 CAD 腔位，转向剖面为钢灰色，不表示压差小">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
@@ -110,7 +115,7 @@
  <summary><b>读数与压力</b><span id="comboReadSummary">转角、悬架行程与双腔压力</span></summary>
  <div class="comboReadings overviewReadings">
   <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
-   <p class="overviewNeutral">腔位未标定。转向缸剖面为钢灰，不表示压差小；下方仍按原记录比较测点。</p>
+   <p class="overviewNeutral">随台架显示的是原始测点压力色点。腔位未标定；不能用色点推断具体缸腔。</p>
    <div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div>
   </section>
   <section class="comboRead" aria-label="悬架合成演示读数"><div class="overviewReadHead"><b id="comboRigReadTitle">悬架 · 三缸演示</b><span>非实测</span></div>
@@ -148,7 +153,7 @@
    if(d?.type==='studio:height'&&Number.isFinite(d.height)&&d.height>200&&d.height<6000)frame.style.setProperty('--fit',Math.round(d.height)+'px');
  });
  frame.addEventListener('load',()=>{if(frame.getAttribute('src')){frame.classList.add('shown');$('cornerLoad').hidden=true}});
- if(on)frame.src='corner.html?embed=1&v=pressure6';
+ if(on)frame.src='corner.html?embed=1&v=hall7';
  const full=$('screenBtn');
  if(!document.fullscreenEnabled)full.hidden=true;
  full.onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{full.hidden=true}};
@@ -172,8 +177,8 @@
   if(booting||window.combinedController)return;
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
-   await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js'].map(load));
-   await load('app/combined.js?v=pressure6');
+   await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
+   await load('app/combined.js?v=hall7');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -183,6 +188,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=pressure6"></script><script src="app/renderer.js?v=pressure6"></script><script src="app/suspension.js?v=pressure6"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=hall7"></script><script src="app/renderer.js?v=hall7"></script><script src="app/suspension.js?v=hall7"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

@@ -26,7 +26,7 @@
   <div id="tagStrut" class="callout"><b>悬架缸</b><small id="strutDesc">上无杆腔 / 下有杆腔</small></div>
   <div id="tagSteer" class="callout"><b>转向缸</b><small id="tagSteerStroke">—</small></div>
   <div class="scene-bottom">
-   <div class="legend" aria-label="同缸压力对比，蓝青较低、蓝灰压差小或换色待确认、琥珀铜较高"><span><i id="legendLow" data-pressure-ink="low"></i>较低</span><span class="gray"><i id="legendNeutral" data-pressure-ink="equal"></i>压差小／待确认</span><span><i id="legendHigh" data-pressure-ink="high"></i>较高</span><span class="lineKey">目标高度</span></div>
+   <div class="legend" aria-label="同缸压力对比，蓝青较低、蓝灰压差较小、琥珀铜较高"><span><i id="legendLow" data-pressure-ink="low"></i>较低</span><span class="gray"><i id="legendNeutral" data-pressure-ink="equal"></i>压差较小</span><span><i id="legendHigh" data-pressure-ink="high"></i>较高</span><span class="lineKey">目标高度</span></div>
    <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
   </div>
   <noscript>请启用 JavaScript 查看三维模型。</noscript>
@@ -82,6 +82,6 @@
 <dialog id="notes"><form method="dialog"><h2>模型说明<button class="iconBtn" aria-label="关闭说明"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
 <p>拖动路面剖面或直接点选凸包、凹坑，对比「高度保持」和「固定缸长」。转向角可手动调节；自动转向只在播放时生效。</p>
 <p>轮胎与轮毂取自原 CAD；车架、下摆臂和两支液压缸为概念机构。摆臂绕两内铰共轴转动、杆长不变，悬架缸沿实际两销连线伸缩。高度保持和固定缸长均为运动学对照，不代表车辆悬架拓扑或闭环控制。轮胎接触按低速刚轮计算，不模拟受载变形。</p>
-<p>颜色只比同一缸的两腔：蓝青较低，琥珀铜较高。蓝灰表示压差小或换色待确认，具体看标题与即时读数。反向压差达到 5 bar 并保持 0.12 s（演示时间）才从灰色渐显新色；数字始终即时更新。绝对压力看数字和 0–110 bar 的条长，琥珀铜不是超限提示。</p><p>摆臂带动悬架缸缩回时，下方有杆腔示意增压；伸出时，上方无杆腔示意增压。暂停或拖动进度显示所选位置的前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
-<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=pressure6"></script><script src="app/corner.js?v=pressure6"></script>
+<p>油缸剖面底色固定。窗边细条只比两腔：蓝青较低、琥珀铜较高；压差小时减淡，温色不是超限。绝对压力看即时数字与 0–110 bar 条长。</p><p>摆臂带动悬架缸缩回时，下方有杆腔示意增压；伸出时，上方无杆腔示意增压。暂停或拖动进度显示所选位置的前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
+<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=pressure6"></script><script src="app/corner.js?v=hall7"></script>
 </body></html>

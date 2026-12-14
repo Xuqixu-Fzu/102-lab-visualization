@@ -94,3 +94,11 @@ body{--head:72px;background:var(--base)}
 
 /* Actual measurements stay in the chips; the badge is presentation state only. */
 .pPhaseBadge{font-size:10px;color:#b1bec9;line-height:1.2;background:#24323d;border:1px solid #394a59;border-radius:3px;padding:2px 5px;white-space:nowrap}
+
+/* Live REC pair badges are outside the CAD. Their leader never asserts a cylinder end. */
+.recordMarkers{position:absolute;inset:0;pointer-events:none;z-index:3}.recordLines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.recordLines path{stroke:#c3c9b8b9;stroke-width:1;fill:none;vector-effect:non-scaling-stroke}
+.recPressure{position:absolute;display:block;padding:5px 7px 6px;border:1px solid #65717a;border-radius:5px;background:#13212cf0;white-space:nowrap;box-shadow:0 3px 11px #05090e60;pointer-events:auto}
+.recPressure>small{display:block;font-size:10px;line-height:1.2;color:#c9d4d9;margin-bottom:3px}.recPressure .rpValues{display:flex;gap:6px;align-items:center;color:#cad5de;font:10px/1.3 var(--mono)}.recPressure .rpValues span{display:flex;gap:3px;align-items:center}
+.recPressure b{display:inline-flex;align-items:center;gap:3px;color:#eaf1f5;font-weight:500}.recPressure b:before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--chamber-ink,#839199);box-shadow:0 0 0 1px #ffffff24}
+.combinedScene{background:radial-gradient(ellipse at 50% 58%,#304047 0,#23303a 49%,#101b24 88%)}
+@media(max-width:650px){.recPressure{padding:4px 5px}.recPressure>small{font-size:9px}.recPressure .rpValues{font-size:9px;gap:4px}.recPressure .rpValues span{gap:2px}}

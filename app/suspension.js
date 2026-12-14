@@ -187,7 +187,7 @@ function show(requested){
   if(window.combinedController)window.combinedController.enter(window.benchFocus);
   else window.bootBench();
  }
- if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1&v=pressure6';
+ if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1&v=hall7';
  document.documentElement.dataset.labView=mode;
 }
 for(const name of Object.keys(tabs))$(tabs[name]).onclick=()=>show(name);

@@ -21,6 +21,12 @@ function trace(i,draw=true){
  if(!steering)choose(record);
  index=Math.max(0,Math.min(demo.rows-1,Math.round(i)));
  const suspended=demo.sampleAt(index,rig),f=selectFrame(suspended.t),five=rig==='five';
+ for(const [i,key] of ['comboSpLabel','comboSphLabel'].entries()){
+  const p=CADRenderer.pressureDisplay.pair(f.pressures[2*i],f.pressures[2*i+1]);
+  for(const [j,e] of [...$(key).querySelectorAll('b')].entries()){
+   e.style.setProperty('--chamber-ink',p[j].css);e.textContent=Number.isFinite(p[j].bar)?p[j].bar.toFixed(1):'—';e.title=p[j].label+' · '+e.textContent+' bar';
+  }
+ }
  last={clock:suspended.t,steering:f,suspension:suspended};
  clock.value=String(index);clock.style.setProperty('--progress',100*index/(demo.rows-1)+'%');$('comboTime').textContent=suspended.t.toFixed(3);
  $('comboAlpha').textContent=f.alpha.toFixed(2);$('comboBeta').textContent=f.beta.toFixed(2);
@@ -78,9 +84,9 @@ async function enter(focus){
   if(typeof window.loadSuspensionAnimation!=='function')await new Promise((r,j)=>{
    const script=document.createElement('script');script.src='assets/geometry/suspension-animation.js';script.onload=r;script.onerror=()=>j(Error('悬架几何文件不可用'));document.head.append(script);
   });
-  parts=await window.loadSuspensionAnimation();
-  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')]});
-  renderer.mountCombined(parts,demo.config,preset,last);
+  const loaded=await Promise.all([window.loadSuspensionAnimation(),window.loadSteeringSupport?.()??null]);parts=loaded[0];
+  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboSpLabel'),$('comboSphLabel')],steerLeaders:[$('spLeader'),$('sphLeader')]});
+  renderer.mountCombined(parts,demo.config,preset,last,loaded[1]);
   el.hidden=true;trace(index,false);
  })().catch(e=>{renderer=null;parts=null;el.textContent='CAD 未加载；读数仍可回放。 '+e.message;console.error(e);}).finally(()=>{loader=null;});
  await loader;
