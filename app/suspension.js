@@ -25,6 +25,18 @@ const fiveData=Array.from({length:n},(_,i)=>{
  };
  return {configuration:'five',i,t,loadMm:pose.upperRelativeMm,left:branch('left'),right:branch('right')};
 });
+const ink=window.PressureInk,tones={};
+function frameWithInk(frames,idx,five){
+ const key=five?'five':'three';
+ if(!tones[key]){
+  tones[key]={};for(const side of five?['left','right']:['solo']){
+   const values=(a,b)=>frames.map(f=>{const v=five?f[side]:f;return {t:f.t,d:v[a]-v[b]};});
+   tones[key][side]={mid:ink.series(values('pA','pB'),ink.motion.bench),road:ink.series(values('roadPA','roadPB'),ink.motion.bench)};
+  }
+ }
+ const result=side=>({mid:tones[key][side].mid[idx],road:tones[key][side].road[idx]}),f=frames[idx];
+ return five?{...f,left:{...f.left,ink:result('left')},right:{...f.right,ink:result('right')}}:{...f,ink:result('solo')};
+}
 const spec={
  three:{
   title:'中央三缸 · 联动',axis:'三缸纵向联动',desc:'中央串联：负载缸、悬架缸与路况缸。',
@@ -102,19 +114,19 @@ function paintChart(i) {
  channels.forEach(([,color,value,pressure])=>{chart.fillStyle=color;chart.beginPath();chart.arc(x,dy(value(s),pressure?P:S),3.2,0,Math.PI*2);chart.fill();});
 }
 function draw(i){
- current=Math.max(0,Math.min(n-1,i));const f=activeData()[current];
+ current=Math.max(0,Math.min(n-1,i));const f=frameWithInk(activeData(),current,rig==='five');
  seek.value=String(current);$('suspTime').textContent=f.t.toFixed(3);
  if(rig==='five'){
   $('suspFiveUpper').textContent=(f.loadMm>.004?'+':'')+f.loadMm.toFixed(2);
   for(const [raw,label] of [['left','Left'],['right','Right']]){
    const b=f[raw];$('susp'+label+'Road').textContent=b.roadMm.toFixed(2);$('susp'+label+'Mid').textContent=b.midRelMm.toFixed(2);
-   PD.chips($('susp'+label+'MidP'),['A','B'],[b.pA,b.pB]);
-   PD.chips($('susp'+label+'RoadP'),['A','B'],[b.roadPA,b.roadPB]);
+   PD.chips($('susp'+label+'MidP'),['A','B'],[b.pA,b.pB],b.ink.mid);
+   PD.chips($('susp'+label+'RoadP'),['A','B'],[b.roadPA,b.roadPB],b.ink.road);
   }
  }else{
-  const pair=CADRenderer.cutawayStates([f.pA,f.pB,null,null]);
+  const pair=ink.visualPair(f.pA,f.pB,f.ink.mid);
   $('suspStroke').textContent=f.roadMm.toFixed(2);$('suspMid').textContent=f.midRelMm.toFixed(2);$('suspUpper').textContent=f.loadMm.toFixed(2);
-  PD.chips($('suspRoadP'),['A','B'],[f.roadPA,f.roadPB]);
+  PD.chips($('suspRoadP'),['A','B'],[f.roadPA,f.roadPB],f.ink.road);
   for(const [letter,k,j] of [['A','pA',0],['B','pB',1]]){
    $('suspP'+letter).textContent=f[k].toFixed(2);PD.paint($('susp'+letter),pair[j]);$('suspRole'+letter).textContent=pair[j].label;
   }
@@ -175,15 +187,14 @@ function show(requested){
   if(window.combinedController)window.combinedController.enter(window.benchFocus);
   else window.bootBench();
  }
- if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1&v=pressure5';
+ if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1&v=pressure6';
  document.documentElement.dataset.labView=mode;
 }
 for(const name of Object.keys(tabs))$(tabs[name]).onclick=()=>show(name);
 window.showLabView=show;
 // Combined replay keeps the original three-cylinder configuration by default.
 window.suspensionDemo={config:{...cfg},dt,duration:end,rows:n,sampleAt:(i,layout='three')=>{
- const s=activeData(layout)[Math.max(0,Math.min(n-1,Math.round(i)))];
- return s.configuration==='five'?{...s,left:{...s.left},right:{...s.right}}:{...s};
+ return frameWithInk(activeData(layout),Math.max(0,Math.min(n-1,Math.round(i))),layout==='five');
 }};
 function switchRig(next){
  if(next===rig)return;pause();rig=next;snap=null;describe();draw(current);if(renderer&&parts)renderer.viewSuspension(view);

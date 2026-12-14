@@ -29,7 +29,7 @@ const sections=[
 ];
 
 const fullScale=55, ink=window.PressureInk, clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-const mapPair=(a,b)=>ink.pair(a,b,ink.bench);
+const mapPair=(a,b,visual)=>visual?ink.visualPair(a,b,visual):ink.pair(a,b,ink.bench);
 const pressureDisplay={
  max:fullScale,pair:mapPair,
  css:ink.css, label:r=>ink.labels[r],
@@ -42,15 +42,20 @@ const pressureDisplay={
   el.dataset.role=p.role;el.style.setProperty('--chamber-ink',p.css);
   const role=el.querySelector('.pressureRole');if(role)role.textContent=p.label;
  },
- chips(el,names,values){
-  const states=mapPair(values[0],values[1]);
-  if(el.childElementCount!==2){
+ chips(el,names,values,visual){
+  const states=mapPair(values[0],values[1],visual);
+  if(!el.querySelector('.pChip')){
    for(let i=0;i<2;i++){
     const chip=el.ownerDocument.createElement('span'), dot=el.ownerDocument.createElement('i'), text=el.ownerDocument.createElement('b'), rank=el.ownerDocument.createElement('small');
     chip.className='pChip';dot.className='pDot';text.className='pChipValue';rank.className='pressureRole';
     const meter=el.ownerDocument.createElement('i');meter.className='pMeter';meter.setAttribute('aria-hidden','true');meter.append(el.ownerDocument.createElement('i'));
     chip.append(dot,text,rank,meter);el.append(chip);
    }
+  }
+  if(visual){
+   let tag=el.querySelector('.pPhaseBadge');
+   if(!tag){tag=el.ownerDocument.createElement('span');tag.className='pPhaseBadge';tag.textContent='换色待确认';el.append(tag);}
+   tag.hidden=states[0].paintState!=='waiting';
   }
   states.forEach((p,i)=>{
    const chip=el.children[i];this.paint(chip,p);
@@ -171,7 +176,7 @@ function suspensionSections(cfg,f,dividers,m=suspensionPose(f)){
   else if(five)travel=b.roadRodY;
   else if(mid){origin=plus(origin,[0,m.midBodyY,0]);travel=m.relativeMidMm*.001;}
   else travel=m.roadRodY;
-  const split=clamp(d+travel,c.lo+.020,c.hi-.020), pair=mapPair(mid?q?.pA:q?.roadPA,mid?q?.pB:q?.roadPB);
+  const split=clamp(d+travel,c.lo+.020,c.hi-.020), pair=mapPair(mid?q?.pA:q?.roadPA,mid?q?.pB:q?.roadPB,mid?q?.ink?.mid:q?.ink?.road);
   return {...c,group:c.id+'-body',origin,axis,split,splitNeutral:d,unclamped:d+travel,pair};
  });
 }

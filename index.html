@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=pressure5"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=pressure6"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -126,8 +126,8 @@
    </div>
   </section>
  </div>
- <div class="comboPressureLegend"><div class="pressureTones" aria-label="同组压力：蓝青较低，蓝灰压差小，琥珀铜较高"><i class="inkRamp"></i><div class="pressureToneKeys"><span>同组较低</span><span>压差小</span><span>同组较高</span></div></div><div class="comboAbsScale"><b>绝对压力</b>：小条固定 0–<span data-pmax>55 bar</span>，原始读数不封顶。</div></div>
- <p class="overviewBoundary">两腔压差 ≤0.5 bar 显示蓝灰；琥珀铜不表示超限。台架下端为无杆腔、上端为有杆腔；两色之间的金属分界由原 CAD 杆端投影估算。压力为合成演示，不表示实际载荷或推力。转向与悬架只共享浏览时间。</p>
+ <div class="comboPressureLegend"><div class="pressureTones" aria-label="同组压力：蓝青较低，蓝灰压差小，琥珀铜较高"><i class="inkRamp"></i><div class="pressureToneKeys"><span>同组较低</span><span>压差小／待确认</span><span>同组较高</span></div></div><div class="comboAbsScale"><b>绝对压力</b>：小条固定 0–<span data-pmax>55 bar</span>，原始读数不封顶。</div></div>
+ <p class="overviewBoundary">两腔压差 ≤0.5 bar 显示蓝灰。悬架合成演示换向后，反向压差至少 3.5 bar 且保持 0.10 s（演示时间）才渐显新色；等待期间保持蓝灰。原始转向读数仍按瞬时压差配色，琥珀铜不表示超限。台架下端为无杆腔、上端为有杆腔；两色之间的金属分界由原 CAD 杆端投影估算。压力为合成演示，不表示实际载荷或推力。转向与悬架只共享浏览时间。</p>
 </details>
 </main>
 <main id="cornerPage">
@@ -148,7 +148,7 @@
    if(d?.type==='studio:height'&&Number.isFinite(d.height)&&d.height>200&&d.height<6000)frame.style.setProperty('--fit',Math.round(d.height)+'px');
  });
  frame.addEventListener('load',()=>{if(frame.getAttribute('src')){frame.classList.add('shown');$('cornerLoad').hidden=true}});
- if(on)frame.src='corner.html?embed=1&v=pressure5';
+ if(on)frame.src='corner.html?embed=1&v=pressure6';
  const full=$('screenBtn');
  if(!document.fullscreenEnabled)full.hidden=true;
  full.onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{full.hidden=true}};
@@ -173,7 +173,7 @@
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
    await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js'].map(load));
-   await load('app/combined.js?v=bench3');
+   await load('app/combined.js?v=pressure6');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -183,6 +183,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=pressure5"></script><script src="app/renderer.js?v=pressure5"></script><script src="app/suspension.js?v=pressure5"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=pressure6"></script><script src="app/renderer.js?v=pressure6"></script><script src="app/suspension.js?v=pressure6"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

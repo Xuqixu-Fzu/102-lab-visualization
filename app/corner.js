@@ -199,7 +199,7 @@ function controls(){
  $('tagTopState').textContent=state.hold?'保持目标高度':'固定缸长 · 随轮端升降';
  const pressure=over?.pressure || classifyPressures({cap:45,rod:45});
  const v=over?.pressure.strokeSpeedMMps||0;
- $('strutMode').textContent=!state.hold?'随动 · 缸长固定':pressure.cap.status==='equal'?'补偿 · 压差小':v>0?'补偿 · 向下伸出':'补偿 · 向上缩回';
+ $('strutMode').textContent=!state.hold?'随动 · 缸长固定':pressure.cap.paintState==='small'?'补偿 · 压差小':pressure.cap.paintState==='waiting'?'换色待确认':v>0?'补偿 · 向下伸出':'补偿 · 向上缩回';
  for(const side of ['cap','rod']){
   const v=pressure[side],rank=v.label;
   $(side+'Out').textContent=Number.isFinite(v.value)?v.value.toFixed(2)+' bar':'—';
@@ -212,27 +212,36 @@ function controls(){
 // One mapping for the GPU cutaway, legend and the pressure cards.
 const PRESSURE_LIMIT=110,ink=window.PressureInk;
 ink.applyLegend(document);
-function press(distance,yaw,center,auto=state.autoSteer,hold=state.hold){
- // Compare neighboring points of the forward demonstration, even while paused or scrubbing backwards.
- // The cap chamber is above the piston; positive rod extension is DOWN, opposite to wheel lift.
- const da=.018, a=Math.max(0,distance-da),b=Math.min(ROAD_END,distance+da);
+function press(distance,yaw,auto=state.autoSteer,hold=state.hold){
+ // At a fixed position, read the same instantaneous demonstration pressure in both directions of scrubbing.
+ if(!hold)return window.DemoPressure.pair(0,32,29,44);
+ const da=.018,a=Math.max(0,distance-da),b=Math.min(ROAD_END,distance+da);
  const steer=s=>yaw+(auto?deg(routeSteer(s)-routeSteer(distance)):0);
- const rate=(poseAt(b,steer(b),hold).len-poseAt(a,steer(a),hold).len)*ROAD_SPEED/(b-a)*1000;
- const p=window.DemoPressure.pair(rate,hold?45:32,29,44),m=Math.abs(p.cap-p.rod),reach=.181;
- if(!hold||m>=35||distance<reach||distance>ROAD_END-reach)return p;
- // A quick synthetic crest/trough can otherwise miss the grey state at low display frame rates.
- // Analyze the *same* forward pose around this point. The fade is spatial, not a delayed color or a changed pressure.
- const l=poseAt(distance-reach,steer(distance-reach),true).len,r=poseAt(distance+reach,steer(distance+reach),true).len,
-       windowSeconds=reach/ROAD_SPEED,vIn=(center.len-l)*1000/windowSeconds,vOut=(r-center.len)*1000/windowSeconds;
- if(vIn*vOut>=0)return p;
- const speedSlope=(vOut-vIn)/windowSeconds,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
- const near=smooth(Math.abs(rate)/(Math.abs(speedSlope)*.146||1));
- return {...p,fade:Math.max(.105,1-(1-near)*(1-smooth((m-25)/10)))};
+ const rate=(poseAt(b,steer(b),true).len-poseAt(a,steer(a),true).len)*ROAD_SPEED/(b-a)*1000;
+ return window.DemoPressure.pair(rate,45,29,44);
 }
-function classifyPressures(p){
- const [a,b]=ink.pair(p.cap,p.rod,ink.corner,p.fade??1);
+const motionPreset=ink.motion.corner,profiles=new Map();
+function angleInk(distance,yaw,auto,hold,p){
+ const d=p.cap-p.rod;if(!hold||Math.abs(d)<=motionPreset.release)return {sign:0,amount:0,waiting:true};
+ // A short, fixed-time lattice. Cache by the forward steering profile; never by the last displayed frame.
+ const bias=Number((yaw-(auto?deg(routeSteer(distance)):0)).toFixed(8)),id=(auto?'a:':'m:')+bias;
+ let raw=profiles.get(id);if(!raw){if(profiles.size>=8)profiles.delete(profiles.keys().next().value);raw=new Map();profiles.set(id,raw);}
+ const t=distance/ROAD_SPEED,n=Math.floor(t/motionPreset.step+1e-9),from=Math.max(0,Math.floor((t-ink.span(motionPreset))/motionPreset.step)),samples=[];
+ const sample=i=>{
+  const ti=i*motionPreset.step;if(!raw.has(i)){const dx=ti*ROAD_SPEED,y=bias+(auto?deg(routeSteer(dx)):0),w=press(dx,y,auto,true);raw.set(i,w.cap-w.rod);}
+  return {t:ti,d:raw.get(i)};
+ };
+ for(let i=from;i<=n&&i*motionPreset.step<t-1e-10;i++)samples.push(sample(i));
+ const at={t,d};samples.push(at);const result=ink.appearance(samples,motionPreset);
+ if(!result.amount)return result;
+ const future=[],horizon=Math.min(ROAD_END/ROAD_SPEED,t+motionPreset.lead+3*motionPreset.step);
+ for(let i=n+1;i*motionPreset.step<=horizon;i++)future.push(sample(i));
+ return {...result,amount:Math.min(result.amount,ink.approach(at,future,motionPreset))};
+}
+function classifyPressures(p,display){
+ const [a,b]=ink.visualPair(p.cap,p.rod,display||{sign:0,amount:0});
  const entry=x=>({...x,value:x.bar,status:x.role,color:x.tint});
- return {cap:entry(a),rod:entry(b),scaleBar:[0,PRESSURE_LIMIT],nearDifferenceBar:ink.small,fullDifferenceBar:ink.corner};
+ return {cap:entry(a),rod:entry(b),scaleBar:[0,PRESSURE_LIMIT],nearDifferenceBar:ink.small,fullDifferenceBar:motionPreset.full,display};
 }
 function shadows(){
  gl.depthMask(false);
@@ -315,7 +324,7 @@ function render(){
  ball(armTip,.043,steerCap,.21);
  cyl(add(armTip,[0,-.053,0]),add(armTip,[0,.053,0]),.022,steerSteel,.21);
  // Section drawn along the same axis as both joints, piston, tube and gland.
- const C=u=>path(top,axis,u),q=len-STRUT_ROD,p=press(distance,d,P),pressure={...classifyPressures(p),strokeSpeedMMps:p.velocity,displayFade:p.fade??1,axis};
+ const C=u=>path(top,axis,u),q=len-STRUT_ROD,p=press(distance,d),display=angleInk(distance,d,state.autoSteer,state.hold,p),pressure={...classifyPressures(p,display),strokeSpeedMMps:p.velocity,axis};
  const cr=pressure.cap.color,br=pressure.rod.color;
  cyl(C(.031),C(.133),.087,colors.dark,.18);
  cyl(C(.098),C(.150),.148,colors.guide,.19);
@@ -387,7 +396,7 @@ $('play').onclick=()=>{if(state.playing){stop();return;}if(state.road>=ROAD_END-
 $('neutral').onclick=()=>{stop();state.road=0;state.steer=0;state.phase=0;controls();dirty=true;};
 $('road').oninput=e=>{const value=+e.target.value;stop();state.road=value;controls();dirty=true;};
 $('steer').oninput=e=>{state.steer=+e.target.value;state.autoSteer=false;$('autoSteer').checked=false;controls();dirty=true;};
-$('autoSteer').onchange=e=>{state.autoSteer=e.target.checked;};
+$('autoSteer').onchange=e=>{state.autoSteer=e.target.checked;dirty=true;};
 $('active').onclick=()=>{state.hold=true;controls();dirty=true;};
 $('locked').onclick=()=>{state.hold=false;controls();dirty=true;};
 $('chambers').onchange=e=>{state.cutaway=e.target.checked;$('strutDesc').textContent=state.cutaway?'上无杆腔 / 下有杆腔':'外壁视图';dirty=true;};
@@ -416,8 +425,8 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();state.scale=clamp(state.s
 new ResizeObserver(()=>dirty=true).observe(scene);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='corner:pause')stop();});
-window.cornerPressureDebug=(cap,rod)=>classifyPressures({cap,rod});
-window.cornerPressureAtDebug=(distance,angle=22*Math.sin(distance*1.58-.82),auto=true,hold=true)=>{const yaw=deg(angle),p=press(distance,yaw,poseAt(distance,yaw,hold),auto,hold);return {...classifyPressures(p),strokeSpeedMMps:p.velocity,displayFade:p.fade??1};};
+window.cornerPressureDebug=(cap,rod)=>classifyPressures({cap,rod},{sign:Math.sign(cap-rod),amount:ink.pair(cap,rod,motionPreset.full)[0].saturation});
+window.cornerPressureAtDebug=(distance,angle=routeSteer(distance),auto=true,hold=true)=>{const yaw=deg(angle),p=press(distance,yaw,auto,hold);return {...classifyPressures(p,angleInk(distance,yaw,auto,hold,p)),strokeSpeedMMps:p.velocity};};
 window.cornerPoseDebug=(distance,steer,hold=true)=>poseAt(distance,deg(steer),hold);
 window.cornerDebug=()=>({state:{...state},model:over,cad:Object.fromEntries(Object.entries(window.CORNER_WHEEL).map(([k,v])=>[k,{name:v.name,triangles:v.triangles}]))});
 function reportHeight(){

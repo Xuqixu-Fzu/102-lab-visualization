@@ -91,3 +91,6 @@ body{--head:72px;background:var(--base)}
 .comboRead .pChip{position:relative;padding-bottom:6px}.pMeter{display:none}.comboRead .pMeter{display:block;width:62px;height:2px;left:13px;bottom:2px;position:absolute;background:#30414d;border-radius:2px;overflow:hidden}.pMeter i{display:block;width:var(--chamber-level);height:100%;background:var(--chamber-ink)}
 .comboAbsScale{line-height:1.5;color:#a9bbca}.comboAbsScale b{font-weight:500;color:#d0dce5}
 @media(max-width:640px){.comboPressureLegend{align-items:flex-start;flex-direction:column;gap:9px}.comboAbsScale{font-size:11px}}
+
+/* Actual measurements stay in the chips; the badge is presentation state only. */
+.pPhaseBadge{font-size:10px;color:#b1bec9;line-height:1.2;background:#24323d;border:1px solid #394a59;border-radius:3px;padding:2px 5px;white-space:nowrap}

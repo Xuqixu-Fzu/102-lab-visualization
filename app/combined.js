@@ -48,11 +48,11 @@ function trace(i,draw=true){
   p.chips($('comboTiePressure'),['sph1','sph2'],f.pressures.slice(2,4));
   if(five)for(const [s,label] of [['left','Left'],['right','Right']]){
    const b=suspended[s];
-   p.chips($('combo'+label+'MidP'),['无杆','有杆'],[b.pA,b.pB]);
-   p.chips($('combo'+label+'RoadP'),['无杆','有杆'],[b.roadPA,b.roadPB]);
+   p.chips($('combo'+label+'MidP'),['无杆','有杆'],[b.pA,b.pB],b.ink?.mid);
+   p.chips($('combo'+label+'RoadP'),['无杆','有杆'],[b.roadPA,b.roadPB],b.ink?.road);
   }else{
-   p.chips($('comboDemoPressure'),['无杆','有杆'],[suspended.pA,suspended.pB]);
-   p.chips($('comboRoadPressure'),['无杆','有杆'],[suspended.roadPA,suspended.roadPB]);
+   p.chips($('comboDemoPressure'),['无杆','有杆'],[suspended.pA,suspended.pB],suspended.ink?.mid);
+   p.chips($('comboRoadPressure'),['无杆','有杆'],[suspended.roadPA,suspended.roadPB],suspended.ink?.road);
   }
  }
  if(draw&&renderer&&parts)renderer.drawCombined(f.alpha,f.beta,f.pressures,suspended);

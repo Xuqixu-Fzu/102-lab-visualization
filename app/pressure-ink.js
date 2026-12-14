@@ -47,5 +47,84 @@
   const samples=Array.from({length:13},(_,i)=>{const k=i/6-1;return css(tint(k>=0?'high':'low',Math.abs(k)))+' '+(i*100/12).toFixed(3)+'%'});
   doc.documentElement.style.setProperty('--pressure-ramp','linear-gradient(90deg,'+samples.join(',')+')');
  }
- window.PressureInk=Object.freeze({hex,labels,small,bench,corner,pair,entry,tint,css,applyLegend});
+
+ // Display only: all durations below are simulation seconds, not browser frames.
+ // Finite lease keeps seek/replay independent of UI history after a long weak-pressure phase.
+ const motion=Object.freeze({
+  corner:Object.freeze({release:1.5,enter:5,full:14,confirm:.12,lease:.20,tail:.10,average:.145,lead:.145,step:.020}),
+  bench:Object.freeze({release:1,enter:3.5,full:9,confirm:.10,lease:.20,tail:.10,average:.130,lead:.115,step:.010})
+ });
+ const smooth=v=>{const x=clamp(v);return x*x*(3-2*x);};
+ const span=c=>c.confirm+c.lease+c.tail+c.average+3*c.step;
+ /* points = [{t, d}] in chronological simulation order.
+    Give at least span(config) of history, or begin at real time zero.
+    Numeric pressures are neither resampled nor filtered by this routine. */
+ function appearance(points,c){
+  const targets=[],eps=1e-8;
+  let phase=0,generation=0,run=null,evidence=-Infinity,seed=0;
+  for(let i=0;i<points.length;i++){
+   const {t,d}=points[i],a=Math.abs(d),s=Number.isFinite(d)&&a>c.release?Math.sign(d):0;
+   if(s!==phase){generation++;run=null;evidence=-Infinity;phase=s;}
+   if(!s){run=null;evidence=-Infinity;targets.push({t,w:0,g:generation});continue;}
+   const initial=i===0&&t<=eps&&a>=c.enter;
+   const requested=smooth((a-c.release)/(c.full-c.release));
+   if(a>=c.enter){
+    if(run===null)run=t;
+    if(initial||t>=run+c.confirm-eps)evidence=t;
+   }else run=null;
+   const lease=1-smooth((t-evidence-c.lease)/c.tail),w=requested*lease;
+   if(initial)seed=w;
+   targets.push({t,w,g:generation});
+  }
+  if(!phase||targets.length===0)return {sign:0,amount:0,waiting:true};
+  const end=targets.at(-1),from=end.t-c.average;
+  let area=targets[0].t<=eps&&from<0&&targets[0].g===end.g?seed*(-from):0;
+  for(let i=1;i<targets.length;i++){
+   const l=targets[i-1],r=targets[i];
+   if(r.t<=from||r.g!==end.g||r.t<=l.t)continue;
+   const lWeight=l.g===end.g?l.w:0, a=Math.max(l.t,from), w=lWeight+(r.w-lWeight)*(a-l.t)/(r.t-l.t);
+   area+=(r.t-a)*(w+r.w)/2;
+  }
+  const d=points.at(-1).d,softStop=smooth((Math.abs(d)-c.release)/(c.enter-c.release));
+  const amount=Math.min(clamp(area/c.average),softStop);
+  return {sign:phase,amount,waiting:!end.w&&amount<.006};
+ }
+ function visualPair(a,b,shown){
+  if(!shown)return pair(a,b,bench);
+  const raw=pair(a,b,bench),d=a-b;
+  if(!Number.isFinite(a)||!Number.isFinite(b))return raw;
+  if(Math.abs(d)<=small)return raw.map(x=>({...x,paintState:'small'}));
+  const amount=shown.sign===Math.sign(d)?shown.amount:0;
+  return raw.map(x=>({...entry(x.role,x.bar,amount<.006?0:amount),paintState:amount<.006?'waiting':'colored'}));
+ }
+ // A known synthetic trajectory can start taking the outgoing color away before the current sign releases.
+ // Look-ahead never gives the opposite color. Numeric pressure and rank are functions of this sample alone.
+ function approach(now,future,c){
+  const s=Math.sign(now.d);if(!s||Math.abs(now.d)<=c.release)return 0;
+  let prior=now;
+  for(let i=0;i<future.length;i++){
+   const p=future[i];if(p.t-now.t>c.lead+c.step)break;
+   if(p.d*s<=c.release&&prior.d*s>c.release){
+    const q=future[i+1];
+    if(!q||q.d*s<=c.release){
+     const f=(prior.d*s-c.release)/((prior.d-p.d)*s),t=prior.t+(p.t-prior.t)*clamp(f);
+     return smooth((t-now.t)/c.lead);
+    }
+   }
+   prior=p;
+  }
+  return 1;
+ }
+ function series(points,c){
+  let start=0;
+  return points.map((p,i)=>{
+   while(start<i&&points[start].t<p.t-span(c))start++;
+   const result=appearance(points.slice(Math.max(0,start-1),i+1),c);
+   if(!result.amount)return result;
+   const ahead=points.slice(i+1,i+3+Math.ceil(c.lead/c.step));
+   return {...result,amount:Math.min(result.amount,approach(p,ahead,c))};
+  });
+ }
+
+ window.PressureInk=Object.freeze({hex,labels,small,bench,corner,pair,entry,tint,css,applyLegend,motion,span,appearance,approach,series,visualPair});
 })();
