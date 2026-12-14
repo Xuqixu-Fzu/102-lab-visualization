@@ -198,6 +198,7 @@ function create(canvas,option={}){
  const steerMin=Math.min(...dynamic.filter(m=>m.c==='tire').map(m=>m.yMin));const steerGrounding=Number.isFinite(steerMin)?-steerMin:0;
  let suspGrounding=0;
  let suspConfig=null,suspBounds=null,suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
+ let combinedPreset='isometric';
  let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null]], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
@@ -212,7 +213,7 @@ function create(canvas,option={}){
   gl.viewport(0,0,w,h);gl.clearColor(.086,.15,.20,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
   const e=[Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)], rr=nrm(cross([0,1,0],e)), up=nrm(cross(e,rr));
   gl.uniform3fv(u.right,rr);gl.uniform3fv(u.up,up);gl.uniform3fv(u.eye,e);gl.uniform3fv(u.center,center);
-  const ar=w/h, fittedSpan=active===combinedScene?Math.max(span,6.95*Math.min(1.40,ar)/ar):span;gl.uniform2f(u.sc,2*zoom/fittedSpan*Math.min(1,1.40/ar),2*zoom/fittedSpan*Math.min(1.40,ar));gl.uniform1f(u.farD,span*6);
+  const ar=w/h, fittedSpan=active===combinedScene&&combinedPreset!=='suspension'?Math.max(span,6.95*Math.min(1.40,ar)/ar):span;gl.uniform2f(u.sc,2*zoom/fittedSpan*Math.min(1,1.40/ar),2*zoom/fittedSpan*Math.min(1.40,ar));gl.uniform1f(u.farD,span*6);
   const ps=pose(a,b), both=active===combinedScene, which=(active==='dynamic'||both)?dynamic:staticMeshes[active];
   let rigOffset=[0,0,0],rotRig=[1,0];
 
@@ -350,8 +351,9 @@ function create(canvas,option={}){
  }
  function viewCombined(mode='isometric') {
   if(!suspConfig)return;
-  active=combinedScene;center=[-.33,1.41,0];span=5.15;zoom=1;
-  yaw=mode==='front'?0:-.22; pitch=mode==='front'?.075:.26;
+  active=combinedScene;combinedPreset=mode;zoom=1;
+  if(mode==='suspension'){center=[1.74,1.49,0];span=3.8;yaw=.06;pitch=.12;}
+  else{center=[-.33,1.41,0];span=5.15;yaw=mode==='front'?0:-.22;pitch=mode==='front'?.075:.26;}
   draw(...args);
  }
  function drawCombined(alpha,beta,pressures,demo){

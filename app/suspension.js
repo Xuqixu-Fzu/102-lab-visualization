@@ -143,34 +143,27 @@ async function mount(){
  return loading;
 }
 
-const allPanels={steering:'steeringPage',suspension:'suspensionPage',combined:'combinedPage',corner:'cornerPage'};
-const allModes={steering:'steerMode',suspension:'demoMode',combined:'combinedMode',corner:'cornerMode'};
-const allTabs={steering:'tabSteering',suspension:'tabSuspension',combined:'tabCombined',corner:'tabCorner'};
-const labels={
- steering:['转向台架联动验证','用同一份记录驱动车轮姿态、压力曲线和数值读数。'],
- suspension:['悬架台架联动演示','正弦路况为输入，上缸保持中位，中缸反向补偿。'],
- combined:['转向与悬架同屏回放','同一台相机、同一条时间轴，查看两套台架的运动与压力。'],
- corner:['车辆角单元联动演示','独立场景，查看车轮转向与悬架相对运动。']
-};
-function show(selected){
- if(!Object.hasOwn(allPanels,selected))return;
- if(mode!==selected){
-  if(mode==='steering'&&window.replayInspect?.().playing)$('play').click();
-  if(mode==='suspension')pause();
+// Legacy view URLs redirect into the shared overview. Old markup remains inert.
+const panels={combined:'combinedPage',corner:'cornerPage'};
+const tabs={combined:'tabCombined',corner:'tabCorner'};
+const titles={combined:['台架总览','转向台架和悬架台架，同一视图。'],
+ corner:['车辆角单元','单轮转向、路面和悬架联动。']};
+function show(requested){
+ const modeNext=requested==='corner'?'corner':'combined';
+ if(mode!==modeNext){
   if(mode==='combined')window.combinedController?.pause();
   if(mode==='corner')$('cornerFrame')?.contentWindow?.postMessage({type:'corner:pause'},'*');
-  mode=selected;
+  mode=modeNext;
  }
- for(const name of Object.keys(allPanels)){
-  const on=name===mode;$(allPanels[name]).hidden=!on;$(allModes[name]).hidden=!on;$(allTabs[name]).setAttribute('aria-pressed',String(on));
+ for(const name of Object.keys(panels)){
+  const on=name===mode;$(panels[name]).hidden=!on;$(tabs[name]).setAttribute('aria-pressed',String(on));
  }
- $('pageTitle').textContent=labels[mode][0];$('pageSubtitle').textContent=labels[mode][1];
- if(mode==='suspension'){describe();draw(current);mount();}
- if(mode==='combined')window.combinedController?.enter();
+ $('pageTitle').textContent=titles[mode][0];$('pageSubtitle').textContent=titles[mode][1];
+ if(mode==='combined')window.combinedController?.enter(requested==='suspension'?'suspension':undefined);
  if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1';
  document.documentElement.dataset.labView=mode;
 }
-for(const name of Object.keys(allTabs))$(allTabs[name]).onclick=()=>show(name);
+for(const name of Object.keys(tabs))$(tabs[name]).onclick=()=>show(name);
 window.showLabView=show;
 // Combined replay keeps the original three-cylinder configuration by default.
 window.suspensionDemo={config:{...cfg},dt,duration:end,rows:n,sampleAt:(i,layout='three')=>{
