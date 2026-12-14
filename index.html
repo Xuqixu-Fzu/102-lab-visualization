@@ -1,12 +1,19 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>102 实验室 · 台架与车辆角单元</title><link rel="stylesheet" href="styles/ui.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=studio1"></head>
 <body>
-<header class="pageHead leanHead">
- <div><div class="overline">102 实验室</div><h1 id="pageTitle">车辆角单元</h1><p id="pageSubtitle">单轮转向、路面和悬架联动。</p></div>
- <nav class="labTabs leanTabs" aria-label="切换主视图">
-  <button id="tabCorner" type="button" aria-pressed="true">车辆角单元</button>
-  <button id="tabCombined" type="button" aria-pressed="false">台架总览</button>
+<header class="pageHead">
+ <div class="identity">
+  <svg class="monogram" aria-hidden="true" viewBox="0 0 52 38" fill="none"><g stroke="currentColor" stroke-width="3.4" stroke-linecap="square"><path d="M3 13 10 9v20M19 13a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4V13Zm18-4h8a4 4 0 0 1 4 4v1c0 4-12 7-12 12v3h12"/></g></svg>
+  <div class="wordmark"><strong>电液实验室</strong><span>HYDRAULICS LAB</span></div>
+ </div>
+ <nav class="labTabs" aria-label="切换主视图">
+  <button id="tabCorner" type="button" aria-pressed="true"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2ZM3 8l4-2m0 7 4-2m-8 7 4-2M11 14h7v-4m-2-7h4v7h-4zM14 3h8"/></svg>车辆角单元</button>
+  <button id="tabCombined" type="button" aria-pressed="false"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 20h18M5 20V4h14v16M12 4v4m-3 0h6v6H9zM12 14v6M8 17h8"/></svg>台架总览</button>
  </nav>
+ <div class="status"><span><i></i>离线演示</span><button class="iconBtn" id="screenBtn" title="切换全屏" aria-label="进入全屏"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button></div>
+ <div hidden><h1 id="pageTitle">车辆角单元</h1><p id="pageSubtitle"></p></div>
 </header>
 <main id="steeringPage" hidden>
 <section class="workspace">
@@ -70,20 +77,24 @@
 </main>
 
 <main id="combinedPage" hidden>
-<section class="panel combinedPanel leanStage" aria-label="转向与悬架台架同屏">
- <div class="toolbar overviewTools">
-  <div class="seg overviewRig" role="group" aria-label="悬架配置"><span>悬架配置</span><button id="comboRigThree" type="button" aria-pressed="true">三缸</button><button id="comboRigFive" type="button" aria-pressed="false">五缸</button></div>
-  <div class="seg overviewView" role="group" aria-label="台架相机"><button id="comboIso" type="button" aria-pressed="true">斜视</button><button id="comboFront" type="button" aria-pressed="false">正视</button><button id="comboSuspFocus" type="button" aria-pressed="false">看悬架</button></div>
+<section class="bench" aria-label="转向与悬架台架同屏">
+ <div class="toolbar">
+  <div class="benchHeading"><div class="kicker">02 <i></i> TEST BENCH</div><h1>台架总览</h1></div>
+  <div class="overviewTools">
+   <div class="setting"><span>悬架配置</span><div class="seg overviewRig" role="group" aria-label="悬架配置"><button id="comboRigThree" type="button" aria-pressed="true">三缸</button><button id="comboRigFive" type="button" aria-pressed="false">五缸</button></div></div>
+   <div class="seg overviewView" role="group" aria-label="台架相机"><button id="comboIso" type="button" aria-pressed="true"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5"/></svg>斜视</button><button id="comboFront" type="button" aria-pressed="false">正视</button><button id="comboSuspFocus" type="button" aria-pressed="false">聚焦悬架</button></div>
+  </div>
  </div>
- <div class="scene combinedScene"><canvas id="comboCanvas" aria-label="同一三维视窗显示转向与悬架台架"></canvas><div id="comboError" role="status" hidden></div>
+ <div class="scene combinedScene"><canvas id="comboCanvas" aria-label="同一三维视窗显示转向与悬架台架" tabindex="0"></canvas>
+  <div id="comboError" role="status" hidden>正在载入台架模型…</div>
   <div class="rigPills"><span id="comboTagSteer">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
-  <div class="overviewHint" aria-hidden="true">拖动旋转 · 滚轮缩放</div>
+  <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
  <div class="overviewControls">
-  <button id="comboPlay" class="primary" type="button" aria-pressed="false">▶ 播放</button><button id="comboReset" type="button" title="回到起点" aria-label="回到起点">↺</button>
-  <div class="overviewTime"><input type="range" id="comboSeek" aria-label="共用浏览时间" min="0" max="1200" value="0"><span><b id="comboTime">0.000</b> s</span></div>
-  <label class="overviewRecord"><span>转向记录</span><select id="comboRecord" aria-label="转向记录"><option value="ack">阿克曼 · REC613</option><option value="crab">蟹行 · REC611</option></select></label>
-  <label class="overviewSpeed"><span>倍速</span><select id="comboSpeed" aria-label="回放倍速"><option>0.5</option><option selected>1</option><option>2</option></select></label>
+  <div class="transport"><button id="comboPlay" class="play" type="button" aria-label="播放" aria-pressed="false">播放</button><button id="comboReset" class="iconBtn" type="button" title="回到起点" aria-label="回到起点"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 2.4 8.4"/></svg></button></div>
+  <div class="overviewTime"><div class="timeScale"><input type="range" id="comboSeek" aria-label="共用浏览时间" min="0" max="1200" value="0"><div aria-hidden="true"><span>0</span><span>3</span><span>6</span><span>9</span><span>12 s</span></div></div><span><b id="comboTime">0.000</b> s</span></div>
+  <label><span>转向记录</span><select id="comboRecord" aria-label="转向记录"><option value="ack">阿克曼 · REC613</option><option value="crab">蟹行 · REC611</option></select></label>
+  <label><span>倍速</span><select id="comboSpeed" aria-label="回放倍速"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
  </div>
 </section>
 <details id="comboReadDrawer" class="panel overviewRead">
@@ -109,26 +120,59 @@
  <p class="overviewBoundary">转向按原始时间回放，悬架为合成演示。仅共享浏览时间，不代表同一次试验或两台架耦合。</p>
 </details>
 </main>
-<main id="cornerPage"><section class="panel cornerMount"><iframe id="cornerFrame" title="车辆角单元模型" loading="lazy"></iframe></section></main>
+<main id="cornerPage">
+ <div class="cornerLoad" id="cornerLoad" role="status"><i></i>正在载入车辆角单元</div>
+ <iframe id="cornerFrame" title="车辆角单元模型" loading="eager"></iframe>
+</main>
 <script>
+/* The corner opens first, including on disk. Bench bundles are only requested when needed. */
 (() => {
-  const view = new URLSearchParams(location.search).get('tab');
-  const corner = !view || view === 'corner';
-  const $ = id => document.getElementById(id);
-  if (corner) {
-    // Start loading the first view before the much larger bench and replay bundles.
-    const frame = $('cornerFrame');
-    frame.loading = 'eager';
-    frame.src = 'corner.html?embed=1';
-  } else {
-    $('cornerPage').hidden = true;
-    $('combinedPage').hidden = false;
-    $('tabCorner').setAttribute('aria-pressed', 'false');
-    $('tabCombined').setAttribute('aria-pressed', 'true');
-    $('pageTitle').textContent = '台架总览';
-    $('pageSubtitle').textContent = '转向台架和悬架台架，同一视图。';
-  }
+ const $=id=>document.getElementById(id),frame=$('cornerFrame'),nav=new URLSearchParams(location.search);
+ const initial=nav.get('tab')||'corner',on=initial==='corner';
+ $('cornerPage').hidden=!on;$('combinedPage').hidden=on;
+ $('tabCorner').setAttribute('aria-pressed',String(on));$('tabCombined').setAttribute('aria-pressed',String(!on));
+ window.addEventListener('message',event=>{
+   if(event.source!==frame.contentWindow)return;
+   const d=event.data;
+   if(d?.type==='studio:ready'){$('cornerLoad').hidden=true;frame.classList.add('shown')}
+   if(d?.type==='studio:height'&&Number.isFinite(d.height)&&d.height>200&&d.height<6000)frame.style.setProperty('--fit',Math.round(d.height)+'px');
+ });
+ frame.addEventListener('load',()=>{if(frame.getAttribute('src')){frame.classList.add('shown');$('cornerLoad').hidden=true}});
+ if(on)frame.src='corner.html?embed=1&v=studio1';
+ const full=$('screenBtn');
+ if(!document.fullscreenEnabled)full.hidden=true;
+ full.onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{full.hidden=true}};
+ document.addEventListener('fullscreenchange',()=>{
+   const yes=!!document.fullscreenElement;
+   full.setAttribute('aria-label',yes?'退出全屏':'进入全屏');
+   full.querySelector('path').setAttribute('d',yes?'M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6':'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6');
+ });
+ // Script elements work both on file:// and GitHub Pages. A failed transfer can be retried.
+ const pending=new Map();
+ const load=src=>{
+   if(!pending.has(src))pending.set(src,new Promise((resolve,reject)=>{
+     const s=document.createElement('script');s.onload=resolve;s.src=src;
+     s.onerror=()=>{pending.delete(src);s.remove();reject(new Error(src))};document.head.append(s);
+   }));
+   return pending.get(src);
+ };
+ let booting=false;
+ const err=$('comboError'),busy=state=>{for(const e of $('combinedPage').querySelectorAll('button,select,input'))e.disabled=state};
+ window.bootBench=async()=>{
+  if(booting||window.combinedController)return;
+  booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
+  try{
+   await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js'].map(load));
+   await load('app/combined.js?v=studio1');
+   busy(false);
+   if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
+   else err.hidden=true;
+  }catch{
+   err.textContent='台架资源加载失败。';const retry=document.createElement('button');retry.textContent='重试';retry.onclick=window.bootBench;err.append(retry);
+  }finally{booting=false}
+ };
 })();
 </script>
-<script src="assets/geometry/geometry.js"></script><script src="data/replays/replay.js"></script><script src="data/replays/replay-ack.js"></script><script src="app/renderer.js"></script><script src="app/suspension.js"></script><script src="app/combined.js"></script>
+<script src="app/renderer.js?v=studio1"></script><script src="app/suspension.js?v=studio1"></script>
+<script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

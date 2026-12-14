@@ -159,8 +159,12 @@ function show(requested){
   const on=name===mode;$(panels[name]).hidden=!on;$(tabs[name]).setAttribute('aria-pressed',String(on));
  }
  $('pageTitle').textContent=titles[mode][0];$('pageSubtitle').textContent=titles[mode][1];
- if(mode==='combined')window.combinedController?.enter(requested==='suspension'?'suspension':undefined);
- if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1';
+ if(mode==='combined'){
+  window.benchFocus=requested==='suspension'?'suspension':undefined;
+  if(window.combinedController)window.combinedController.enter(window.benchFocus);
+  else window.bootBench();
+ }
+ if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1&v=studio1';
  document.documentElement.dataset.labView=mode;
 }
 for(const name of Object.keys(tabs))$(tabs[name]).onclick=()=>show(name);

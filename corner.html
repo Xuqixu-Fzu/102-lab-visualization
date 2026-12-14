@@ -1,39 +1,87 @@
 <!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>车辆单轮角位 · 路况和主动悬架</title><link rel="stylesheet" href="styles/corner.css"></head>
-<body>
-<header class="top"><div><p class="eyebrow">102 LAB / VEHICLE CORNER</p><h1>单轮角位 · 路面与高度保持</h1><p class="subtitle">轮胎沿凸包和凹坑起伏，观察悬架缸如何反向调节长度，让上方载荷平台保持原高度。</p></div><div class="badge"><i></i>离线工程演示</div></header>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>车辆角单元 · 102 实验室</title>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/corner.css?v=studio1">
+</head><body>
 <main>
-<section class="scene" id="scene" aria-label="可旋转的三维机构与起伏路面">
-  <canvas id="view" aria-label="真实 CAD 轮胎和轮毂，配合概念悬架、转向拉杆与起伏路面"></canvas>
-  <div class="scene-top"><span id="sceneState" class="scene-label">凸包 +95 mm / 凹坑 −75 mm</span><div class="cams" aria-label="切换机构视角"><button id="cam3d" aria-pressed="true">斜视</button><button id="camFront" aria-pressed="false">前视</button><button id="camSide" aria-pressed="false">侧视</button><button id="camSteer" aria-pressed="false">看转向缸</button></div></div>
-  <div class="callout" id="tagTop"><b>载荷安装面</b><small id="tagTopState">保持目标高度</small></div>
-  <div class="callout blue" id="tagStrut"><b>可调悬架缸</b><small>上：无杆腔 · 下：有杆腔</small></div>
-  <div class="callout gold" id="tagSteer"><b>转向液压缸</b><small id="tagSteerStroke">缸座铰接 · 杆端带动转向臂</small></div>
-  <div class="callout terrain gold" id="tagBump"><b>凸包 +95 mm</b></div>
-  <div class="callout terrain blue" id="tagDip"><b>凹坑 −75 mm</b></div>
-  <div class="route-map" aria-hidden="true"><strong>路面纵剖面</strong><svg viewBox="0 0 188 45"><path d="M4 22H184" stroke="#466065" stroke-width="1" stroke-dasharray="3 3" fill="none"/><path id="routePath" stroke="#a3beb6" stroke-width="1.7" fill="none"/><line id="routeCursor" x1="4" y1="1" x2="4" y2="44" stroke="#70e3b9" stroke-width="1" opacity=".6"/><circle id="routeDot" cx="4" cy="22" r="3" fill="#70e3b9"/></svg></div>
-  <div class="scene-bottom"><span><i id="legendHigh" class="swatch"></i>当前较高</span><span><i id="legendLow" class="swatch"></i>当前较低</span><span><i id="legendNeutral" class="swatch"></i>近等 / 缺失</span><span><i class="line"></i>目标高度基准</span><span class="scene-hint">拖动旋转 · 滚轮缩放</span></div>
-  <noscript>请在浏览器中启用 JavaScript 查看本地三维演示。</noscript>
+<section class="modelArea">
+ <section class="scene" id="scene" aria-label="可旋转的三维机构和起伏路面">
+  <canvas id="view" tabindex="0" aria-label="单轮机构，拖动旋转，方向键旋转，加减键缩放"></canvas>
+  <div class="scene-top">
+   <div class="sceneTitle"><div class="kicker">01 <i></i> VEHICLE CORNER</div><h1>车辆角单元</h1></div>
+   <div class="camWrap">
+    <div class="cams seg" role="group" aria-label="切换视角">
+     <button id="cam3d" aria-pressed="true"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5"/></svg>斜视</button>
+     <button id="camFront" aria-pressed="false">前视</button>
+     <button id="camSide" aria-pressed="false">侧视</button>
+     <button id="camSteer" aria-pressed="false">转向缸</button>
+    </div>
+    <button id="showTags" class="iconBtn" aria-label="显示部件标注" title="部件标注" aria-pressed="true"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 11V4h7l10.7 10.7L14 21.4 3 11ZM7 8h.1"/></svg></button>
+   </div>
+  </div>
+  <div class="sceneLabel" id="sceneState" role="status">正在装配单轮模型…</div>
+  <svg id="leaders" aria-hidden="true"><g><path/><circle r="3"/></g><g><path/><circle r="3"/></g><g><path/><circle r="3"/></g></svg>
+  <div id="tagTop" class="callout"><b>载荷安装面</b><small id="tagTopState">高度保持</small></div>
+  <div id="tagStrut" class="callout"><b>悬架缸</b><small id="strutDesc">上无杆腔 / 下有杆腔</small></div>
+  <div id="tagSteer" class="callout"><b>转向缸</b><small id="tagSteerStroke">—</small></div>
+  <div class="scene-bottom">
+   <div class="legend"><span><i id="legendHigh"></i>高压腔</span><span><i id="legendLow"></i>低压腔</span><span class="gray"><i id="legendNeutral"></i>近等压</span><span class="lineKey">目标高度</span></div>
+   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
+  </div>
+  <noscript>请启用 JavaScript 查看三维模型。</noscript>
+ </section>
+ <section class="roadDock" aria-label="路况回放">
+  <div class="transport">
+   <button id="play" class="play" aria-label="播放路况" title="播放路况" aria-pressed="false">播放</button>
+   <button id="neutral" class="iconBtn" aria-label="回到起点并回正" title="回到起点并回正"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 2.4 8.4"/></svg></button>
+  </div>
+  <div class="roadTrack">
+   <div class="profile" aria-hidden="true">
+    <svg viewBox="0 0 188 45" preserveAspectRatio="none"><defs><linearGradient id="terrain" x2="0" y2="1"><stop stop-color="#68dfd1" stop-opacity=".32"/><stop offset="1" stop-color="#68dfd1" stop-opacity=".01"/></linearGradient></defs>
+    <path id="routeFill" fill="url(#terrain)"/><path d="M4 22H184" stroke="#425460" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" fill="none"/><path id="routePath" stroke="#74cdc6" stroke-width="1.7" vector-effect="non-scaling-stroke" fill="none"/><line id="routeCursor" x1="4" y1="1" x2="4" y2="44" stroke="#d9fffb" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle id="routeDot" cx="4" cy="22" r="0"/></svg>
+   </div>
+   <input type="range" id="road" min="0" max="5.5" step=".01" value="0" aria-label="路面进度（米）">
+   <div class="stations"><span>0 m</span><button type="button" id="tagBump" title="跳到凸包顶点">凸包 <em>+95 mm</em></button><button id="tagDip" title="跳到凹坑底部">凹坑 <em>−75 mm</em></button><span>5.5 m</span></div>
+  </div>
+  <div class="distance"><label for="road">路面进度</label><output id="roadOut">0.00 m</output></div>
+ </section>
 </section>
-<aside class="panel">
-  <section class="intro"><p class="eyebrow">ROAD INPUT / HEIGHT HOLD</p><h2>悬架高度对照</h2><p>关闭高度保持，观察上方安装面随轮端升降；打开后观察缸长反向变化。</p></section>
-  <section class="inputs">
-    <div class="buttons modes" role="group" aria-label="悬架模式"><button id="active" class="primary" aria-pressed="true">高度保持</button><button id="locked" aria-pressed="false">固定缸长</button></div>
-    <label class="ctl" for="road"><div><span>路面进度</span><output id="roadOut">0.00 m</output></div><input id="road" type="range" min="0" max="5.5" step=".01" value="0"><div class="scale roadScale"><span>起点</span><span>凸包</span><span>凹坑</span><span>终点</span></div></label>
-    <label class="ctl" for="steer"><div><span><i class="dot warm"></i>转向角 δ</span><output id="steerOut">−16°</output></div><input id="steer" type="range" min="-28" max="28" step="1" value="-16"><div class="scale"><span>−28°</span><span>0</span><span>+28°</span></div></label>
-    <div class="buttons"><button id="play" class="primary" aria-pressed="false">▶ 播放路况</button><button id="neutral">回到起点</button></div>
-    <div class="checks"><label class="check"><input id="autoSteer" type="checkbox" checked><span>播放时自动转向</span></label><label class="check"><input id="chambers" type="checkbox" checked><span>显示液压缸剖面</span></label></div>
-  </section>
-  <section class="readouts" aria-label="实时几何量和合成压力"><p class="eyebrow">相对平路 / 固定世界坐标</p>
-  <div class="metric-grid"><div><span>轮下路面</span><b id="roadHeightOut">—</b></div><div><span>轮心升降</span><b id="travelOut">—</b></div><div><span>悬架缸长变化</span><b id="strokeOut">—</b></div><div class="platform-metric"><span>平台高度误差</span><b id="heightOut">—</b></div></div>
-  <p class="absolute-height" id="absoluteHeight">目标 2.210 m · 当前 2.210 m</p>
-  <div class="steering-stroke" title="缸座至杆端两铰点距离，相对平路直行位置；仅为概念几何，不代表可用额定行程。"><span>转向缸伸缩 <small>相对平路直行</small></span><b id="steerCylinderOut">—</b></div>
-  <p class="pressure-title">悬架缸两腔合成压力</p>
-  <div class="pressure"><div id="capCard"><span><i id="capDot" class="dot"></i>无杆腔 <em id="capRank">—</em></span><b id="capOut">—</b></div><div id="rodCard"><span><i id="rodDot" class="dot"></i>有杆腔 <em id="rodRank">—</em></span><b id="rodOut">—</b></div></div>
-  <div class="pressure-scale" title="颜色深浅统一按绝对压力映射，压差小于 0.05 bar 或压力不可比较时是灰色"><small>0</small><div><i id="scaleHigh"></i><i id="scaleLow"></i></div><small>110 bar</small></div></section>
-  <section class="notes"><b>演示边界</b><p>低速、轮胎刚性且不离地；按路面接触包络求轮心，几何反调缸长。固定缸长是运动学对照，不是被动悬架。轮胎、轮毂来自实际 CAD；转向缸仅显示几何伸缩，悬架缸压力为合成示意。此模型不代表实车控制效果。</p></section>
+<aside aria-label="控制与读数">
+ <section class="setup">
+  <h2><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M9 3a3 3 0 1 0 .1 0M15 15a3 3 0 1 0 .1 0"/></svg>工况设置</h2>
+  <div class="seg modes" role="group" aria-label="悬架模式"><button id="active" aria-pressed="true">高度保持</button><button id="locked" aria-pressed="false">固定缸长</button></div>
+  <label class="steer" for="steer"><span>转向角 <i>δ</i></span><output id="steerOut">−16°</output></label>
+  <div class="knob"><input id="steer" type="range" min="-28" max="28" step="1" value="-16" aria-label="转向角（度）"></div>
+  <div class="ticks"><span>−28°</span><span>0°</span><span>+28°</span></div>
+  <div class="switches">
+   <label class="switch"><span>自动转向</span><input id="autoSteer" type="checkbox" role="switch" checked><i></i></label>
+   <label class="switch"><span>油缸剖面</span><input id="chambers" type="checkbox" role="switch" checked><i></i></label>
+  </div>
+ </section>
+ <section class="readouts">
+  <h2><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M2 13h4l4-10 4 18 4-10h4"/></svg>运动读数 <small>相对平路</small></h2>
+  <div class="metrics">
+   <div><span>轮下路面</span><b id="roadHeightOut">—</b></div>
+   <div><span>轮心升降</span><b id="travelOut">—</b></div>
+   <div><span>悬架缸伸缩</span><b id="strokeOut">—</b></div>
+   <div title="相对平路直行位置"><span>转向缸伸缩</span><b id="steerCylinderOut">—</b></div>
+   <div class="platform"><span>平台高度误差</span><b id="heightOut">—</b></div>
+  </div>
+  <p id="absoluteHeight">目标 2.210 m · 当前 2.210 m</p>
+ </section>
+ <section class="pressure">
+  <h2><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0l-3 3H6l-3-3ZM12 14l5-5M3 12h2m14 0h2M12 3v2"/></svg>悬架缸压力 <small>合成示意</small></h2>
+  <div id="capCard" class="pRow"><div><span>无杆腔 <em id="capRank">—</em></span><b id="capOut">—</b></div><div class="pBar"><i id="capDot"></i></div></div><div id="rodCard" class="pRow"><div><span>有杆腔 <em id="rodRank">—</em></span><b id="rodOut">—</b></div><div class="pBar"><i id="rodDot"></i></div></div>
+  <div class="pressure-scale"><span>0</span><span>55</span><span>110 bar</span></div>
+  <div hidden><i id="scaleHigh"></i><i id="scaleLow"></i></div>
+ </section>
+ <button class="noteLink" id="openNotes"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0-.1 0M12 11v5M12 8v.1"/></svg>模型说明与适用范围<svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
 </aside>
 </main>
-<script src="assets/geometry/corner-wheel.js"></script><script src="app/corner.js"></script>
+<dialog id="notes"><form method="dialog"><h2>模型说明<button class="iconBtn" aria-label="关闭说明"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
+<p>拖动路面剖面或直接点选凸包、凹坑，对比「高度保持」和「固定缸长」。转向角可手动调节；自动转向只在播放时生效。</p>
+<p>轮胎与轮毂取自 CAD。按低速、刚性轮胎且不离地的条件计算接触包络。高度保持按轮心升降几何反调缸长，固定缸长是运动学对照，不代表被动悬架。</p>
+<p>转向缸伸缩相对平路直行位置，仅示意几何变化。悬架压力为合成值，按同一缸内高红、低蓝显示，0–110 bar 内颜色随压力加深，近等压或缺数为灰。演示不代表实车控制效果或额定行程。</p></form></dialog>
+<script src="assets/geometry/corner-wheel.js"></script><script src="app/corner.js?v=studio1"></script>
 </body></html>

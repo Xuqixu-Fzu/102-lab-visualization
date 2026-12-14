@@ -103,7 +103,7 @@ function makeTube(q, x0,x1,r,cap=true) {
  return new Float32Array(out);
 }
 
-const palette={tire:[.20,.26,.30],hub:[.61,.67,.67],steel:[.49,.56,.60],rod:[.48,.59,.60],pressure:[.34,.49,.54],base:[.30,.47,.53],grid:[.23,.32,.37]};
+const palette={tire:[.185,.216,.248],hub:[.71,.76,.79],steel:[.64,.72,.79],rod:[.62,.72,.78],pressure:[.34,.49,.54],base:[.34,.53,.60],grid:[.23,.32,.37]};
 const stops=[[.26,.55,.79],[.33,.75,.64],[.90,.66,.35],[.92,.38,.20]];
 function heat(z){const t=Math.max(0,Math.min(2.999999,z*3)),i=Math.floor(t);return stops[i].map((v,j)=>v+(stops[i+1][j]-v)*(t-i));}
 function decode(b64){const s=atob(b64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer;}
@@ -183,13 +183,13 @@ function suspensionPose(f){
 }
 
 function create(canvas,option={}){
- const gl=canvas.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL 尚不可用');
+ const gl=canvas.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL 尚不可用');
  function shader(type,src){const x=gl.createShader(type);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x;}
  const prog=gl.createProgram();
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,
  'attribute vec3 p,n; uniform vec3 right,up,eye,center,rigOffset; uniform vec2 sc,rot,pivot,shift,rigSpin,partRoll,partPivot; uniform float farD,shiftY; varying vec3 nor; void main(){vec2 xy=p.xy-partPivot; vec2 pxy=vec2(partRoll.x*xy.x-partRoll.y*xy.y,partRoll.y*xy.x+partRoll.x*xy.y)+partPivot;vec3 pp=vec3(pxy,p.z);vec2 nn0=vec2(partRoll.x*n.x-partRoll.y*n.y,partRoll.y*n.x+partRoll.x*n.y);vec3 nn=vec3(nn0,n.z);vec2 xz=pp.xz-pivot; vec2 xz2=vec2(rot.x*xz.x-rot.y*xz.y,rot.y*xz.x+rot.x*xz.y)+pivot+shift; vec2 world=vec2(rigSpin.x*xz2.x-rigSpin.y*xz2.y,rigSpin.y*xz2.x+rigSpin.x*xz2.y); vec3 q=vec3(world.x,pp.y+shiftY,world.y)+rigOffset-center; vec2 localN=vec2(rot.x*nn.x-rot.y*nn.z,rot.y*nn.x+rot.x*nn.z); nor=vec3(rigSpin.x*localN.x-rigSpin.y*localN.y,nn.y,rigSpin.y*localN.x+rigSpin.x*localN.y); gl_Position=vec4(dot(right,q)*sc.x,dot(up,q)*sc.y,-dot(eye,q)/farD,1.0);}'));
  gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,
- 'precision mediump float; uniform vec3 tint; uniform float plain,opacity,fluid; varying vec3 nor; void main(){float z=length(nor); vec3 n=normalize(nor+vec3(.0001)); float light=.48+.38*max(0.,dot(n,normalize(vec3(.3,.88,.55))))+.22*max(0.,dot(n,normalize(vec3(-.55,.45,-.55)))); float shade=fluid>.5?.91+.09*max(0.,dot(n,normalize(vec3(.35,.64,.7)))):light; gl_FragColor=vec4(tint*(plain>0.5||z<.01?1.:shade),opacity);}'));
+ 'precision mediump float; uniform vec3 tint; uniform highp vec3 eye; uniform float plain,opacity,fluid; varying vec3 nor; void main(){float z=length(nor);vec3 n=normalize(nor+vec3(.0001));vec3 light=normalize(vec3(-.48,.81,.47));float sky=max(0.,dot(n,light));float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);float gloss=pow(max(dot(n,normalize(light+eye)),0.),24.);float shade=.46+.54*sky+.29*max(0.,dot(n,normalize(vec3(.65,.45,-.72))));vec3 c=tint*shade+(edge*.09+gloss*.11)*vec3(.76,.89,1.0);if(fluid>.5)c=tint*(.93+.07*sky);if(plain>.5||z<.01)c=tint;gl_FragColor=vec4(c,opacity);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);
  const attrib=['p','n'].map(x=>gl.getAttribLocation(prog,x)), u={}; for(const x of ['right','up','eye','center','sc','rot','pivot','shift','farD','tint','plain','opacity','fluid','shiftY','rigOffset','rigSpin','partRoll','partPivot'])u[x]=gl.getUniformLocation(prog,x);
@@ -210,7 +210,7 @@ function create(canvas,option={}){
  function renderCut(q,x0,x1,r,color,fluid=true){const v=makeTube(q,x0,x1,r);gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer.buf);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);cutBuffer.g=q.g;cutBuffer.len=v.length/6;one(cutBuffer,false,color,1,0,fluid);}
   const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);if(!w||!h)return;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-  gl.viewport(0,0,w,h);gl.clearColor(.086,.15,.20,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
+  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
   const e=[Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)], rr=nrm(cross([0,1,0],e)), up=nrm(cross(e,rr));
   gl.uniform3fv(u.right,rr);gl.uniform3fv(u.up,up);gl.uniform3fv(u.eye,e);gl.uniform3fv(u.center,center);
   const ar=w/h, fittedSpan=active===combinedScene&&combinedPreset!=='suspension'?Math.max(span,6.95*Math.min(1.40,ar)/ar):span;gl.uniform2f(u.sc,2*zoom/fittedSpan*Math.min(1,1.40/ar),2*zoom/fittedSpan*Math.min(1.40,ar));gl.uniform1f(u.farD,span*6);
@@ -325,7 +325,7 @@ function create(canvas,option={}){
  canvas.addEventListener('pointermove',e=>{if(!pointer)return;yaw-=(e.clientX-pointer[0])*.007;pitch=Math.max(.08,Math.min(1.567,pitch+(e.clientY-pointer[1])*.006));pointer=[e.clientX,e.clientY];draw(...args);});
  canvas.addEventListener('lostpointercapture',()=>{pointer=null;});
  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(2.8,Math.max(.45,zoom*Math.exp(-e.deltaY*.001)));draw(...args);},{passive:false});
- new ResizeObserver(()=>draw(...args)).observe(canvas);
+ new ResizeObserver(()=>{const dpr=Math.min(2,devicePixelRatio||1);if(canvas.width!==Math.round(canvas.clientWidth*dpr)||canvas.height!==Math.round(canvas.clientHeight*dpr))draw(...args);}).observe(canvas);
 
  function mountSuspension(parts,config) {
   suspConfig=config;
@@ -344,10 +344,12 @@ function create(canvas,option={}){
  }
  function drawSuspension(frame){suspFrame=frame;if(active===suspensionStatic)draw(...args);}
 
- function mountCombined(parts,config) {
+ function mountCombined(parts,config,preset='isometric',frame) {
   suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];active=combinedScene;
   if(!staticMeshes[suspensionStatic])staticMeshes[suspensionStatic]=parts.map(upload);
-  viewCombined('isometric');
+  // Install the complete first pose before drawing the large paired model once.
+  if(frame){suspFrame=frame.suspension;const f=frame.steering;args=[f.alpha,f.beta,f.pressures];}
+  viewCombined(preset);
  }
  function viewCombined(mode='isometric') {
   if(!suspConfig)return;

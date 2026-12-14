@@ -15,13 +15,13 @@ function selectFrame(t){
  return {case:record,source:meta.record,sourceRow:lo+1,time:steering[i],target,alpha:steering[i+1],beta:steering[i+2],pressures:Array.from(steering.slice(i+3,i+7))};
 }
 const mm=(n,d=2)=>n.toFixed(d)+' mm';
-function pause(){playing=false;$('comboPlay').textContent='▶ 播放';$('comboPlay').setAttribute('aria-pressed','false');}
+function pause(){playing=false;$('comboPlay').setAttribute('aria-label','播放');$('comboPlay').title='播放';$('comboPlay').setAttribute('aria-pressed','false');}
 function trace(i,draw=true){
  if(!steering)choose(record);
  index=Math.max(0,Math.min(demo.rows-1,Math.round(i)));
  const suspended=demo.sampleAt(index,rig),f=selectFrame(suspended.t),five=rig==='five';
  last={clock:suspended.t,steering:f,suspension:suspended};
- clock.value=String(index);$('comboTime').textContent=suspended.t.toFixed(3);
+ clock.value=String(index);clock.style.setProperty('--progress',100*index/(demo.rows-1)+'%');$('comboTime').textContent=suspended.t.toFixed(3);
  $('comboAlpha').textContent=f.alpha.toFixed(2);$('comboBeta').textContent=f.beta.toFixed(2);
  $('comboSrc').textContent=f.source+' · 源时间 '+f.time.toFixed(6)+' s';
  $('comboTagSteer').textContent='转向 · '+(record==='ack'?'REC613':'REC611');
@@ -79,17 +79,15 @@ async function enter(focus){
   });
   parts=await window.loadSuspensionAnimation();
   renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')]});
-  renderer.mountCombined(parts,demo.config);
-  renderer.drawCombined(last.steering.alpha,last.steering.beta,last.steering.pressures,last.suspension);
-  renderer.viewCombined(preset);
-  el.hidden=true;trace(index);
+  renderer.mountCombined(parts,demo.config,preset,last);
+  el.hidden=true;trace(index,false);
  })().catch(e=>{renderer=null;parts=null;el.textContent='CAD 未加载；读数仍可回放。 '+e.message;console.error(e);}).finally(()=>{loader=null;});
  await loader;
 }
 $('comboPlay').onclick=()=>{
  if(playing){pause();trace(index,false);return;}if(index>=demo.rows-1)trace(0);
  playing=true;begin=performance.now();base=demo.sampleAt(index,rig).t;
- $('comboPlay').textContent='Ⅱ 暂停';$('comboPlay').setAttribute('aria-pressed','true');requestAnimationFrame(step);
+ $('comboPlay').setAttribute('aria-label','暂停');$('comboPlay').title='暂停';$('comboPlay').setAttribute('aria-pressed','true');requestAnimationFrame(step);
 };
 $('comboReset').onclick=()=>{pause();trace(0);};
 $('comboRecord').onchange=()=>{pause();choose($('comboRecord').value);trace(index);};
@@ -99,10 +97,12 @@ $('comboReadDrawer').addEventListener('toggle',()=>{if($('comboReadDrawer').open
 for(const [k,id] of rigButtons)$(id).onclick=()=>chooseRig(k);
 for(const [k,id] of views)$(id).onclick=()=>viewTo(k);
 $('comboCanvas').addEventListener('pointerdown',()=>{for(const [,id] of views)$(id).setAttribute('aria-pressed','false');});
+$('comboCanvas').addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();$('comboPlay').click()}else if(e.key==='1'||e.key==='2'||e.key==='3'){e.preventDefault();viewTo(views[+e.key-1][0])}});
+$('comboReadDrawer').addEventListener('toggle',()=>{if($('comboReadDrawer').open)$('comboReadDrawer').scrollIntoView({block:'nearest',behavior:'instant'})});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.combinedController={enter,pause,chooseRig,viewTo};
 window.combinedInspect=()=>({ready:Boolean(renderer&&parts),index,playing,preset,rig,sourceParts:parts?.parts,turnTriangles:renderer?.triangleCount,last,
  movement:last?CADRenderer.suspensionPose(last.suspension):null,
  cameraCount:1,camera:renderer?.combinedViewInfo(),canvasCount:document.querySelectorAll('#combinedPage .scene canvas').length});
-applyRig();window.showLabView(search.get('tab')||'corner');
+applyRig();
 })();
