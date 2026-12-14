@@ -26,16 +26,17 @@ const fiveData=Array.from({length:n},(_,i)=>{
  return {configuration:'five',i,t,loadMm:pose.upperRelativeMm,left:branch('left'),right:branch('right')};
 });
 const ink=window.PressureInk,tones={};
-function frameWithInk(frames,idx,five){
+function frameWithOil(frames,idx,five){
  const key=five?'five':'three';
  if(!tones[key]){
-  tones[key]={};for(const side of five?['left','right']:['solo']){
-   const values=(a,b)=>frames.map(f=>{const v=five?f[side]:f;return {t:f.t,d:v[a]-v[b]};});
-   tones[key][side]={mid:ink.series(values('pA','pB'),ink.motion.bench),road:ink.series(values('roadPA','roadPB'),ink.motion.bench)};
+  tones[key]={};
+  for(const side of five?['left','right']:['solo']){
+   const values=Float64Array.from(frames.flatMap(f=>{const v=five?f[side]:f;return [f.t,v.pA,v.pB,v.roadPA,v.roadPB];}));
+   tones[key][side]=ink.oilFilter(values,frames.length,5,[1,2,3,4]);
   }
  }
- const result=side=>({mid:tones[key][side].mid[idx],road:tones[key][side].road[idx]}),f=frames[idx];
- return five?{...f,left:{...f.left,ink:result('left')},right:{...f.right,ink:result('right')}}:{...f,ink:result('solo')};
+ const result=side=>{const v=tones[key][side],k=idx*4;return {mid:[v[k],v[k+1]],road:[v[k+2],v[k+3]]};},f=frames[idx];
+ return five?{...f,left:{...f.left,oil:result('left')},right:{...f.right,oil:result('right')}}:{...f,oil:result('solo')};
 }
 const spec={
  three:{
@@ -50,7 +51,7 @@ const spec={
   title:'五缸 · 左右双支路',axis:'双路输入与补偿',desc:'中央负载缸 + 左右悬架缸 + 左右路况缸。',
   subtitle:'左右路况分别输入；上滑台与负载杆沿固定导杆随动，由中位起步。',
   detail:'共用上滑台可移动 · 导杆固定',overall:'102 CAD 装配 · 五缸双路',chart:'左右路况、悬架缸行程与上滑台位移',
-  groups:[['上 · 负载缸','缸体固定 · 杆随动'],['左右斜置 · 悬架缸','上下铰随动'],['左右竖置 · 路况缸','独立输入'],['橙环：活动滑套','浅色刻线：示意边界']],
+  groups:[['上 · 负载缸','缸体固定 · 杆随动'],['左右斜置 · 悬架缸','上下铰随动'],['左右竖置 · 路况缸','独立输入'],['银灰环：活动滑套','浅色刻线：示意边界']],
   note:'上滑台、负载杆和两侧上铰同移；原 CAD 导杆固定，行程边界仅作演示。',
   channels:[['左路况','#137f75',f=>f.left.roadMm],['右路况','#345a9c',f=>f.right.roadMm],['左补偿','#795eb5',f=>f.left.midRelMm],['右补偿','#9c690c',f=>f.right.midRelMm],['上滑台','#a14f23',f=>f.loadMm]]
  }
@@ -114,19 +115,19 @@ function paintChart(i) {
  channels.forEach(([,color,value,pressure])=>{chart.fillStyle=color;chart.beginPath();chart.arc(x,dy(value(s),pressure?P:S),3.2,0,Math.PI*2);chart.fill();});
 }
 function draw(i){
- current=Math.max(0,Math.min(n-1,i));const f=frameWithInk(activeData(),current,rig==='five');
+ current=Math.max(0,Math.min(n-1,i));const f=frameWithOil(activeData(),current,rig==='five');
  seek.value=String(current);$('suspTime').textContent=f.t.toFixed(3);
  if(rig==='five'){
   $('suspFiveUpper').textContent=(f.loadMm>.004?'+':'')+f.loadMm.toFixed(2);
   for(const [raw,label] of [['left','Left'],['right','Right']]){
    const b=f[raw];$('susp'+label+'Road').textContent=b.roadMm.toFixed(2);$('susp'+label+'Mid').textContent=b.midRelMm.toFixed(2);
-   PD.chips($('susp'+label+'MidP'),['A','B'],[b.pA,b.pB],b.ink.mid);
-   PD.chips($('susp'+label+'RoadP'),['A','B'],[b.roadPA,b.roadPB],b.ink.road);
+   PD.chips($('susp'+label+'MidP'),['A','B'],[b.pA,b.pB],b.oil.mid);
+   PD.chips($('susp'+label+'RoadP'),['A','B'],[b.roadPA,b.roadPB],b.oil.road);
   }
  }else{
-  const pair=ink.visualPair(f.pA,f.pB,f.ink.mid);
+  const pair=ink.oilPair(f.pA,f.pB,f.oil.mid);
   $('suspStroke').textContent=f.roadMm.toFixed(2);$('suspMid').textContent=f.midRelMm.toFixed(2);$('suspUpper').textContent=f.loadMm.toFixed(2);
-  PD.chips($('suspRoadP'),['A','B'],[f.roadPA,f.roadPB],f.ink.road);
+  PD.chips($('suspRoadP'),['A','B'],[f.roadPA,f.roadPB],f.oil.road);
   for(const [letter,k,j] of [['A','pA',0],['B','pB',1]]){
    $('suspP'+letter).textContent=f[k].toFixed(2);PD.paint($('susp'+letter),pair[j]);$('suspRole'+letter).textContent=pair[j].label;
   }
@@ -194,7 +195,7 @@ for(const name of Object.keys(tabs))$(tabs[name]).onclick=()=>show(name);
 window.showLabView=show;
 // Combined replay keeps the original three-cylinder configuration by default.
 window.suspensionDemo={config:{...cfg},dt,duration:end,rows:n,sampleAt:(i,layout='three')=>{
- return frameWithInk(activeData(layout),Math.max(0,Math.min(n-1,Math.round(i))),layout==='five');
+ return frameWithOil(activeData(layout),Math.max(0,Math.min(n-1,Math.round(i))),layout==='five');
 }};
 function switchRig(next){
  if(next===rig)return;pause();rig=next;snap=null;describe();draw(current);if(renderer&&parts)renderer.viewSuspension(view);

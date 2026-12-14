@@ -29,12 +29,13 @@ const sections=[
 ];
 
 const fullScale=55, ink=window.PressureInk, clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-const mapPair=(a,b,visual)=>visual?ink.visualPair(a,b,visual):ink.pair(a,b,ink.bench);
+const mapPair=ink.oilPair;
 const pressureDisplay={
  max:fullScale,pair:mapPair,
  css:ink.css, label:r=>ink.labels[r],
  applyLegend(doc){
   ink.applyLegend(doc);
+  ink.applyOilLegend(doc);
   doc.querySelectorAll('[data-pmax]').forEach(e=>{e.textContent=fullScale+' bar';});
  },
  roles(p){return {high:p.role==='high',low:p.role==='low',neutral:!['high','low'].includes(p.role)};},
@@ -51,11 +52,6 @@ const pressureDisplay={
     const meter=el.ownerDocument.createElement('i');meter.className='pMeter';meter.setAttribute('aria-hidden','true');meter.append(el.ownerDocument.createElement('i'));
     chip.append(dot,text,rank,meter);el.append(chip);
    }
-  }
-  if(visual){
-   let tag=el.querySelector('.pPhaseBadge');
-   if(!tag){tag=el.ownerDocument.createElement('span');tag.className='pPhaseBadge';tag.textContent='换色待确认';el.append(tag);}
-   tag.hidden=states[0].paintState!=='waiting';
   }
   states.forEach((p,i)=>{
    const chip=el.children[i];this.paint(chip,p);
@@ -77,23 +73,36 @@ function cutawaySections(a,b){
  });
 }
 const steel=[.49,.57,.62];
-// The two sensor colours are bounded by cut surfaces *inside* the nominal bore.
-// They are an inboard comparison view, so neither half is assigned to a real piston end.
-function recordedOil(q,frame,lane,lo,hi){
- const {axis,origin,front,side}=frame, r=q.r, flip=lane?1:-1, steps=14, out=[];
- const s0=.095*r,s1=.85*r,back=.30*r;
- const pt=(d,s,f)=>plus(plus(plus(origin,mult(axis,d)),mult(side,flip*s)),mult(front,f));
+// Round, recessed oil observation ports. A full strip of the original barrel separates
+// them and neither port assigns its measured channel to a hydraulic piston chamber.
+function viewportMesh(frame,port,steelRing){
+ const {axis,origin,front,side}=frame,r=port.r,aspect=port.axial/r,org=plus(origin,mult(axis,port.center)),N=30,out=[];
+ const normalized=(t,rho)=>({d:Math.cos(t)*rho*r*aspect*.95,s:Math.sin(t)*rho*r*.72,t,rho});
+ const at=(q,f)=>plus(plus(plus(org,mult(axis,q.d)),mult(side,q.s)),mult(front,f));
+ const ring=(q,factor)=>at(q,Math.sqrt(Math.max(0,(factor*r)**2-q.s**2)));
+ const surface=q=>at(q,Math.sqrt(Math.max(0,(.885*r)**2-q.s**2))-.105*r*q.rho*q.rho);
+ const normal=q=>nrm(plus(front,plus(mult(axis,Math.cos(q.t)*q.rho*.37),mult(side,Math.sin(q.t)*q.rho*.62))));
  const tri=(a,b,c,na,nb,nc)=>out.push(...a,...na,...b,...nb,...c,...nc);
- const quad=(a,b,c,d,n)=>{tri(a,b,c,n,n,n);tri(a,c,d,n,n,n);};
- function edge(t){const s=s0+(s1-s0)*t,f=Math.sqrt((.94*r)**2-s*s);return [s,f];}
- for(let j=0;j<steps;j++){
-  const [a,f]=edge(j/steps),[b,g]=edge((j+1)/steps);
-  const v=pt(lo,a,f),w=pt(lo,b,g),x=pt(hi,a,f),y=pt(hi,b,g),na=nrm(plus(mult(front,f),mult(side,flip*a))),nb=nrm(plus(mult(front,g),mult(side,flip*b)));
-  tri(v,w,y,na,nb,nb);tri(v,y,x,na,nb,na);
-  quad(pt(lo,a,back),pt(lo,b,back),w,v,mult(axis,-1));
-  quad(pt(hi,a,back),x,y,pt(hi,b,back),axis);
-  if(j===0)quad(pt(lo,a,back),v,x,pt(hi,a,back),mult(side,-flip));
-  if(j===steps-1)quad(w,pt(lo,b,back),pt(hi,b,back),y,mult(side,flip));
+ if(steelRing){
+  for(let j=0;j<N;j++){
+   const t=2*Math.PI*j/N,u=2*Math.PI*(j+1)/N,a=normalized(t,1.075),b=normalized(u,1.075),c=normalized(u,.84),d=normalized(t,.84);
+   const n=nrm(plus(front,plus(mult(axis,-.62*Math.cos(t)),mult(side,-.62*Math.sin(t)))));
+   const m=nrm(plus(front,plus(mult(axis,-.62*Math.cos(u)),mult(side,-.62*Math.sin(u)))));
+   tri(ring(a,1.05),ring(b,1.05),ring(c,.90),n,m,m);
+   tri(ring(a,1.05),ring(c,.90),ring(d,.90),n,m,n);
+  }
+ }else{
+  const start=normalized(0,0),root=surface(start),rings=3;
+  for(let j=0;j<N;j++){
+   const t=2*Math.PI*j/N,u=2*Math.PI*(j+1)/N;
+   for(let k=0;k<rings;k++){
+    const x=.87*k/rings,y=.87*(k+1)/rings,a=normalized(t,x),b=normalized(u,x),c=normalized(u,y),d=normalized(t,y);
+    const an=normal(a),bn=normal(b),cn=normal(c),dn=normal(d);
+    if(k===0){tri(root,surface(c),surface(d),front,cn,dn);continue;}
+    const p=surface(a),q=surface(b),v=surface(c),w=surface(d);
+    tri(p,q,v,an,bn,cn);tri(p,v,w,an,cn,dn);
+   }
+  }
  }
  return new Float32Array(out);
 }
@@ -187,7 +196,7 @@ function suspensionSections(cfg,f,dividers,m=suspensionPose(f)){
   else if(five)travel=b.roadRodY;
   else if(mid){origin=plus(origin,[0,m.midBodyY,0]);travel=m.relativeMidMm*.001;}
   else travel=m.roadRodY;
-  const split=clamp(d+travel,c.lo+.020,c.hi-.020), pair=mapPair(mid?q?.pA:q?.roadPA,mid?q?.pB:q?.roadPB,mid?q?.ink?.mid:q?.ink?.road);
+  const split=clamp(d+travel,c.lo+.020,c.hi-.020), pair=mapPair(mid?q?.pA:q?.roadPA,mid?q?.pB:q?.roadPB,mid?q?.oil?.mid:q?.oil?.road);
   return {...c,group:c.id+'-body',origin,axis,split,splitNeutral:d,unclamped:d+travel,pair};
  });
 }
@@ -229,10 +238,10 @@ function create(canvas,option={}){
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,
  'attribute vec3 p,n; uniform vec3 right,up,eye,center,rigOffset; uniform vec2 sc,rot,pivot,shift,rigSpin,partRoll,partPivot; uniform float farD,shiftY,rigFlip; varying vec3 nor,local; void main(){local=p;vec2 xy=p.xy-partPivot; vec2 pxy=vec2(partRoll.x*xy.x-partRoll.y*xy.y,partRoll.y*xy.x+partRoll.x*xy.y)+partPivot;vec3 pp=vec3(pxy,p.z);vec2 nn0=vec2(partRoll.x*n.x-partRoll.y*n.y,partRoll.y*n.x+partRoll.x*n.y);vec3 nn=vec3(nn0,n.z);vec2 xz=pp.xz-pivot; vec2 xz2=vec2(rot.x*xz.x-rot.y*xz.y,rot.y*xz.x+rot.x*xz.y)+pivot+shift; xz2.y*=rigFlip;vec2 world=vec2(rigSpin.x*xz2.x-rigSpin.y*xz2.y,rigSpin.y*xz2.x+rigSpin.x*xz2.y); vec3 q=vec3(world.x,pp.y+shiftY,world.y)+rigOffset-center; vec2 localN=vec2(rot.x*nn.x-rot.y*nn.z,rot.y*nn.x+rot.x*nn.z); localN.y*=rigFlip;nor=vec3(rigSpin.x*localN.x-rigSpin.y*localN.y,nn.y,rigSpin.y*localN.x+rigSpin.x*localN.y); gl_Position=vec4(dot(right,q)*sc.x,dot(up,q)*sc.y,-dot(eye,q)/farD,1.0);}'));
  gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,
- 'precision mediump float; uniform vec3 tint; uniform highp vec3 eye; uniform float plain,opacity,fluid; uniform vec3 cutAxis,cutOrigin,cutFront; uniform vec4 cutRange; varying vec3 nor,local; void main(){if(cutRange.w>.5){vec3 dl=local-cutOrigin;float t=dot(dl,cutAxis);vec3 radial=dl-t*cutAxis;float f=dot(radial,cutFront);if(t>cutRange.x && t<cutRange.y && f>0.){if(cutRange.w>1.5){if(abs(dot(radial,cross(cutAxis,cutFront)))<cutRange.z)discard;}else if(f>cutRange.z*length(radial))discard;}} float z=length(nor);vec3 n=normalize(nor+vec3(.0001));vec3 light=normalize(vec3(-.48,.81,.47));float sky=max(0.,dot(n,light));float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);float gloss=pow(max(dot(n,normalize(light+eye)),0.),24.);float shade=.46+.54*sky+.29*max(0.,dot(n,normalize(vec3(.65,.45,-.72))));vec3 c=tint*shade+(edge*.09+gloss*.11)*vec3(.76,.89,1.0);if(fluid>.5)c=tint*(.92+.08*sky)+vec3(.015*gloss);if(plain>.5||z<.01)c=tint;gl_FragColor=vec4(c,opacity);}'));
+ 'precision mediump float; uniform vec3 tint; uniform highp vec3 eye; uniform float plain,opacity,fluid,cutAcross,oilTime; uniform vec3 cutAxis,cutOrigin,cutFront,oilAxis,oilAcross,oilOrigin; uniform vec4 cutRange; uniform vec2 oilExtent; varying vec3 nor,local; '+ink.oilGLSL+' void main(){if(cutRange.w>.5){vec3 dl=local-cutOrigin;float t=dot(dl,cutAxis);vec3 radial=dl-t*cutAxis;float f=dot(radial,cutFront);if(f>0.){if(cutRange.w>1.5){float along=min(abs(t-cutRange.x),abs(t-cutRange.y))/cutRange.z;float across=dot(radial,cross(cutAxis,cutFront))/cutAcross;if(along*along+across*across<1.)discard;}else if(t>cutRange.x && t<cutRange.y && f>cutRange.z*length(radial))discard;}} float z=length(nor);vec3 n=normalize(nor+vec3(.0001));vec3 light=normalize(vec3(-.48,.81,.47));float sky=max(0.,dot(n,light));float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);float gloss=pow(max(dot(n,normalize(light+eye)),0.),24.);float shade=.46+.54*sky+.29*max(0.,dot(n,normalize(vec3(.65,.45,-.72))));vec3 c=tint*shade+(edge*.09+gloss*.11)*vec3(.76,.89,1.0);if(fluid>.5){vec3 v=local-oilOrigin;float ax=dot(v,oilAxis),side=dot(v,oilAcross)*oilExtent.x;float depth=smoothstep(.21,1.,length(vec2(side,ax*oilExtent.y)))*step(.001,oilExtent.y);c=oilMaterial(tint,n,eye,ax,oilTime,side,depth);}if(plain>.5||z<.01)c=tint;gl_FragColor=vec4(c,opacity);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);
- const attrib=['p','n'].map(x=>gl.getAttribLocation(prog,x)), u={}; for(const x of ['right','up','eye','center','sc','rot','pivot','shift','farD','tint','plain','opacity','fluid','shiftY','rigOffset','rigSpin','rigFlip','partRoll','partPivot','cutAxis','cutOrigin','cutFront','cutRange'])u[x]=gl.getUniformLocation(prog,x);
+ const attrib=['p','n'].map(x=>gl.getAttribLocation(prog,x)), u={}; for(const x of ['right','up','eye','center','sc','rot','pivot','shift','farD','tint','plain','opacity','fluid','shiftY','rigOffset','rigSpin','rigFlip','partRoll','partPivot','cutAxis','cutOrigin','cutFront','cutRange','cutAcross','oilAxis','oilAcross','oilOrigin','oilExtent','oilTime'])u[x]=gl.getUniformLocation(prog,x);
  const upload=(o)=>{const arr=o.vertices||new Float32Array(decode(o.data));if (!(arr instanceof Float32Array)||arr.length%6!==0)throw new Error('Invalid CAD buffer');const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);let yMin=Infinity;if(o.c==='tire'&&(o.g==='left'||o.g==='right'))for(let i=1;i<arr.length;i+=6)yMin=Math.min(yMin,arr[i]);return {g:o.g,c:o.c,len:arr.length/6,buf,yMin};};
  const dynamic=option.noDefault?[]:window.CAD_MESHES.map(upload);const staticMeshes={};
  const steerMin=Math.min(...dynamic.filter(m=>m.c==='tire').map(m=>m.yMin));let steerGrounding=Number.isFinite(steerMin)?-steerMin:0;
@@ -240,7 +249,7 @@ function create(canvas,option={}){
  let suspGrounding=0;
  let suspConfig=null,suspBounds=null,suspDividers={},suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
  let combinedPreset='isometric',lastProbe=[], showOil=true;
- let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null]], pointer;
+ let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null],null,0], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
  const gridWide=[]; for(let i=-16;i<=16;i++){const k=i/4;gridWide.push(k,-.003,-1.35,0,0,0,k,-.003,1.35,0,0,0);}
@@ -253,7 +262,7 @@ function create(canvas,option={}){
  const lane=upload({g:'fixed',c:'grid',vertices:new Float32Array(tiles)});
  const focusFloor=upload({g:'fixed',c:'grid',vertices:new Float32Array(gridFocus)});
  const cutBuffer={g:'fixed',c:'steel',buf:gl.createBuffer(),len:0};
- function draw(a=0,b=0,p=[null,null,null,null]){args=[a,b,p];
+ function draw(a=0,b=0,p=[null,null,null,null],oilBar=null,recordTime=0){args=[a,b,p,oilBar,recordTime];
 
   const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);if(!w||!h)return;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -318,7 +327,9 @@ function create(canvas,option={}){
    });
    const overlap=Math.abs(marks[0][0]-marks[1][0])*canvas.clientWidth/2<(labels[0].offsetWidth+labels[1].offsetWidth)/2+12;
    marks.forEach(([x,y],i)=>{
-    const lock=labels[i];lock.hidden=overlap||Math.abs(x)>.94||Math.abs(y)>1.02;
+    const lock=labels[i],note=option.steerOilNote,px=(x+1)*canvas.clientWidth*.5;
+    const collideOil=i===1&&showOil&&zoom>1.18&&note&&px-lock.offsetWidth*.5<note.offsetLeft+note.offsetWidth+12;
+    lock.hidden=overlap||collideOil||Math.abs(x)>.94||Math.abs(y)>1.02;
     lock.style.left=((x+1)*50).toFixed(2)+'%';
    });
   }
@@ -326,14 +337,20 @@ function create(canvas,option={}){
   function one(m,lines=false,color=null,alpha=1,yShift=0,fluid=false,part=null,cut=null){
    const v=ps[m.g]||ps.fixed;gl.uniform2f(u.rot,Math.cos(v.a),Math.sin(v.a));gl.uniform2fv(u.pivot,v.p);gl.uniform2fv(u.shift,v.s);
    gl.uniform3fv(u.tint,color||(palette[m.c]||palette.steel));gl.uniform1f(u.plain,lines?1:0);gl.uniform1f(u.opacity,alpha);gl.uniform1f(u.fluid,fluid?1:0);gl.uniform1f(u.shiftY,part?part.y:yShift);gl.uniform2f(u.partRoll,part?Math.cos(part.roll):1,part?Math.sin(part.roll):0);gl.uniform2f(u.partPivot,part?part.pivot[0]:0,part?part.pivot[1]:0);gl.uniform3fv(u.rigOffset,rigOffset);gl.uniform2fv(u.rigSpin,rotRig);gl.uniform1f(u.rigFlip,rigFlip);
-   if(cut){gl.uniform3fv(u.cutAxis,cut.axis);gl.uniform3fv(u.cutOrigin,cut.origin);gl.uniform3fv(u.cutFront,cut.front);gl.uniform4fv(u.cutRange,cut.range);}
+   if(cut){gl.uniform3fv(u.cutAxis,cut.axis);gl.uniform3fv(u.cutOrigin,cut.origin);gl.uniform3fv(u.cutFront,cut.front);gl.uniform4fv(u.cutRange,cut.range);gl.uniform1f(u.cutAcross,cut.across??1);}
    else gl.uniform4f(u.cutRange,0,0,0,0);
    gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);attrib.forEach((p,i)=>{gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,3,gl.FLOAT,false,24,i*12);});
    gl.drawArrays(lines?gl.LINES:gl.TRIANGLES,0,m.len);
   }
 
 
-  function drawSection(v,group,col,fluid){
+  function drawSection(v,group,col,fluid,section,time=0){
+   if(fluid){
+    const {axis,origin,radius,side,halfLength}=section;
+    const screenSide=side??nrm(cross(axis,e));
+    gl.uniform3fv(u.oilAxis,axis);gl.uniform3fv(u.oilAcross,screenSide);gl.uniform3fv(u.oilOrigin,origin);
+    gl.uniform2f(u.oilExtent,1/radius,halfLength?1/halfLength:0);gl.uniform1f(u.oilTime,time);
+   }
    gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer.buf);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);
    cutBuffer.g=group;cutBuffer.len=v.length/6;one(cutBuffer,false,col,1,0,fluid);
   }
@@ -356,11 +373,11 @@ function create(canvas,option={}){
     const coat=m.g==='cyl-top-body'?[.54,.65,.69]:lengths.some(c=>c.group===m.g)?steel:null;
     one(m,false,coat,1,dz,false,part,cut);
    }
-   const drawTube=(v,col,fluid)=>drawSection(v,'fixed',col,fluid);
+   const drawTube=(v,col,fluid,section)=>drawSection(v,'fixed',col,fluid,section,suspFrame.t??0);
    if(showOil)for(const c of lengths){
     const gap=.006;
-    drawTube(chamberSlice(c,c.lo,c.split-gap,c.radius,0,e),c.pair[0].tint,true);
-    drawTube(chamberSlice(c,c.split+gap,c.hi,c.radius,c.inner,e),c.pair[1].tint,true);
+    drawTube(chamberSlice(c,c.lo,c.split-gap,c.radius,0,e),c.pair[0].tint,true,c);
+    drawTube(chamberSlice(c,c.split+gap,c.hi,c.radius,c.inner,e),c.pair[1].tint,true,c);
     drawTube(chamberSlice(c,c.split-gap,c.split+gap,c.radius*1.045,0,e),[.72,.78,.82],false);
    }
    // CAD guides stay fixed. Highlight the actual sliding bearings on the carriage.
@@ -391,16 +408,19 @@ function create(canvas,option={}){
   const lookLocal=[rotRig[0]*e[0]+rotRig[1]*e[2],rigFlip*(-rotRig[1]*e[0]+rotRig[0]*e[2])], windows=new Map();
   lastProbe=[];
   if(showOil&&(both||active==='dynamic'))for(const q of sections){
-   const v=ps[q.g],xz=rot(lookLocal,-v.a), frame=steeringFrame(q,[xz[0],e[1],xz[1]]),lo=q.lo+.018,hi=q.hi-.018;
-   windows.set(q.g,{q,frame,lo,hi,cut:{...frame,range:[lo,hi,q.r*.91,2]}});
+   const v=ps[q.g],xz=rot(lookLocal,-v.a),frame=steeringFrame(q,[xz[0],e[1],xz[1]]),mid=(q.lo+q.hi)*.5,offset=q.r*1.72,axial=q.r*1.23;
+   const ports=[mid-offset,mid+offset].map(center=>({center,r:q.r,axial}));
+   windows.set(q.g,{q,frame,ports,cut:{...frame,across:q.r*.75,range:[ports[0].center,ports[1].center,axial,2]}});
   }
   which.forEach(m=>one(m,false,m.c==='pressure'?steel:null,1,0,false,null,m.c==='pressure'?windows.get(m.g)?.cut:null));
-  for(const {q,frame,lo,hi} of windows.values()){
-   const inputs=q.pair===0?['sp1','sp2']:['sph1','sph2'],values=mapPair(p[q.pair],p[q.pair+1]);
+  for(const {q,frame,ports} of windows.values()){
+   const inputs=q.pair===0?['sp1','sp2']:['sph1','sph2'],values=mapPair(p[q.pair],p[q.pair+1],oilBar?.slice(q.pair,q.pair+2));
    for(let i=0;i<2;i++){
-    const data=recordedOil(q,frame,i,lo+.0015,hi-.0015);
-    drawSection(data,q.g,values[i].tint,true);
-    lastProbe.push({piece:q.g,channel:inputs[i],bar:values[i].bar,role:values[i].role,css:values[i].css,mode:'interior-probe-fluid',physicalChamber:false,radiusM:q.r,maxOilRadiusM:q.r*.94,sections:data.length/18});
+    const port=ports[i];
+    drawSection(viewportMesh(frame,port,true),q.g,[.46,.52,.55],false);
+    const data=viewportMesh(frame,port,false);
+    drawSection(data,q.g,values[i].tint,true,{...frame,origin:plus(frame.origin,mult(frame.axis,port.center)),radius:q.r*.72,halfLength:port.axial},recordTime);
+    lastProbe.push({piece:q.g,channel:inputs[i],bar:values[i].bar,oilBar:values[i].oilBar,role:values[i].role,css:values[i].css,mode:'round-interior-oil-port',physicalChamber:false,radiusM:q.r,maxOilRadiusM:q.r*.885,centerM:port.center,portHalfLength:port.axial,sections:data.length/18});
    }
   }
   if(both){rigOffset=suspLayout;rotRig=[1,0];rigFlip=1;renderSuspensionScene();rigCaptions();markSteering(true);}
@@ -435,7 +455,7 @@ function create(canvas,option={}){
   suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];active=combinedScene;
   if(!staticMeshes[suspensionStatic]){staticMeshes[suspensionStatic]=parts.map(upload);suspDividers=estimateDividers(parts,config);}
   // Install the complete first pose before drawing the large paired model once.
-  if(frame){suspFrame=frame.suspension;const f=frame.steering;args=[f.alpha,f.beta,f.pressures];}
+  if(frame){suspFrame=frame.suspension;const f=frame.steering;args=[f.alpha,f.beta,f.pressures,f.oilBar,f.time];}
   viewCombined(preset);
  }
  function viewCombined(mode='isometric') {
@@ -445,8 +465,8 @@ function create(canvas,option={}){
   else{center=[0,1.26,0];span=7.9;yaw=mode==='front'?-1.47:-.725;pitch=mode==='front'?.23:.42;}
   draw(...args);
  }
- function drawCombined(alpha,beta,pressures,demo){
-  suspFrame=demo;if(active===combinedScene)draw(alpha,beta,pressures);
+ function drawCombined(alpha,beta,pressures,demo,oilBar,recordTime){
+  suspFrame=demo;if(active===combinedScene)draw(alpha,beta,pressures,oilBar,recordTime);
  }
 
  return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,showOil,hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};

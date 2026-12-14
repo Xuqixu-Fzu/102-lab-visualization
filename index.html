@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=oil9"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=oil10"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -23,7 +23,7 @@
 <div class="panel signals"><div class="overline">02 / 记录读数</div><h2>样本 <span id="sample">1</span></h2><div class="signalGrid">
 <div class="signal"><span>左轮 · Alpha</span><strong id="alpha">—</strong><small>°</small></div><div class="signal"><span>右轮 · Beta</span><strong id="beta">—</strong><small>°</small></div>
 </div>
-<div class="pressureRegion"><div><h3>油路压力</h3><p>同组压力以琥珀铜表示较高，蓝青表示较低；点击只切换趋势线。</p></div><div class="pressGrid" id="pressGrid"></div>
+<div class="pressureRegion"><div><h3>油路压力</h3><p>油色随绝对压力由浅到深；数值与趋势线使用原始压力。</p></div><div class="pressGrid" id="pressGrid"></div>
 <div class="scale pairScale" aria-label="示意压差渐变，琥珀铜较高，蓝青较低"><span>压差小</span><div><i class="highScale" title="压差从小到大，同组较高渐显为琥珀铜"></i><i class="lowScale" title="压差从小到大，同组较低渐显为蓝青"></i></div><span>压差较大</span></div><p class="accessOnly">每对单独比较。实际压力看原始数字；色彩不代表绝对压力。</p></div>
 <div class="tieBadge"><div><h3>横拉杆长度变化</h3><p>几何估算 · 非实测 · 相对中位</p></div><div><strong id="tieCurrent">—</strong> mm <span id="tiePeakLabel"></span><button id="tiePeak" type="button">最大伸长</button></div></div><div class="rpm"><div><span>记录转速</span><small>Model Root/ns</small></div><div><strong id="speedReading">—</strong> rpm</div></div>
 </div></section>
@@ -50,7 +50,7 @@
 <div class="scene suspScene"><canvas id="suspCanvas" aria-label="悬架台架 CAD 与合成驱动下的机构联动"></canvas><div id="suspError" role="status" hidden></div><div class="scenePill" id="suspPill">102 原页装配 · 三缸关系示意</div><div id="suspBenchRoles" class="benchRoles"><span>上 · 负载缸 <b>定载定中</b></span><span>中 · 悬架缸 <b>反向补偿</b></span><span>下 · 路况缸 <b>正弦输入</b></span></div></div>
 <div class="sceneFoot"><span>拖动改变视角 · 滚轮缩放</span><span id="suspModelNote">正弦路况为输入；上缸保持中位，中缸反向补偿。</span></div></div>
 <div class="panel signals"><div class="overline">02 / 演示读数</div><h2 id="suspAxisTitle">悬架缸</h2><div id="suspThreeStroke" class="signal suspStroke"><span>底部路况缸位移 · 相对中位</span><strong id="suspStroke">—</strong><small>mm</small></div><div class="seg suspControls"><button id="suspPlay" type="button" class="primary">▶ 播放</button><button id="suspReset" type="button">归零</button><button id="suspPeak" type="button">正峰</button><button id="suspTrough" type="button">负峰</button></div><div id="suspThreeReads"><div class="benchStatus"><div><span>悬架缸相对行程</span><strong id="suspMid">—</strong> mm</div><div><span>上端偏离中位</span><strong id="suspUpper">0.00</strong> mm</div></div><div id="topLoadState" class="topLoadState">上部负载缸保持中位 · 恒定负载示意，不设额定值</div>
-<div class="pressureRegion"><h3>中缸双腔压力</h3><p>合成示意。高低每对单独比较；趋势线颜色只识别测点。</p><div class="pressGrid">
+<div class="pressureRegion"><h3>中缸双腔压力</h3><p>合成示意。油色按绝对压力，趋势线颜色只识别测点。</p><div class="pressGrid">
 <div class="signal chamberCard" id="suspA"><span>示意 A 腔</span><strong id="suspPA">—</strong><small>bar</small><em id="suspRoleA">—</em></div>
 <div class="signal chamberCard" id="suspB"><span>示意 B 腔</span><strong id="suspPB">—</strong><small>bar</small><em id="suspRoleB">—</em></div></div>
 <div class="scale pairScale" aria-label="示意压差渐变，琥珀铜较高，蓝青较低"><span>压差小</span><div><i class="highScale" title="压差从小到大，同组较高渐显为琥珀铜"></i><i class="lowScale" title="压差从小到大，同组较低渐显为蓝青"></i></div><span>压差较大</span></div>
@@ -98,10 +98,10 @@
   </div>
   <div class="recordMarkers">
    <svg class="recordLines" aria-hidden="true"><path id="spLeader" hidden></path><path id="sphLeader" hidden></path></svg>
-   <div id="comboSpLabel" class="recPressure" title="两侧转向缸内视均显示同一组实测互联油路；未对应实物腔位" hidden><small>转向互联油路 · bar</small><div class="rpValues"><span>sp1 <b>—</b></span><span>sp2 <b>—</b></span></div></div>
-   <div id="comboSphLabel" class="recPressure" title="横拉杆缸内视显示两路实测压力；未对应实物腔位" hidden><small>横拉杆缸 · bar</small><div class="rpValues"><span>sph1 <b>—</b></span><span>sph2 <b>—</b></span></div></div>
+   <div id="comboSpLabel" class="recPressure" title="两侧转向缸圆窗显示同一组实测互联油路；不对应实际腔位" hidden><small>转向互联油路 · bar</small><div class="rpValues"><span>sp1 <b>—</b></span><span>sp2 <b>—</b></span></div></div>
+   <div id="comboSphLabel" class="recPressure" title="横拉杆缸两个圆窗分别显示两路实测压力；不对应实际腔位" hidden><small>横拉杆缸 · bar</small><div class="rpValues"><span>sph1 <b>—</b></span><span>sph2 <b>—</b></span></div></div>
   </div>
-  <span id="steerOilNote" class="steerOilNote" hidden>转向 · 测点油液内视（腔位待标定）</span>
+  <span id="steerOilNote" class="steerOilNote" hidden>转向 · 测点观察窗（腔位待标定）</span>
   <div class="rigPills"><span id="comboTagSteer" title="转向缸剖窗显示实测油路内视，不代表实物腔位">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
@@ -117,7 +117,7 @@
  <label class="overviewOil" for="comboOil"><input id="comboOil" type="checkbox" checked> 显示油液剖面</label>
  <div class="comboReadings overviewReadings">
   <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
-   <p class="overviewNeutral">缸内并排显示两路实测油液颜色，不对应有杆腔或无杆腔；实物腔位待标定。</p>
+   <p class="overviewNeutral">两个圆形观察窗分别显示相邻两路测点的压力油色，不表示实物腔位。</p>
    <div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div>
   </section>
   <section class="comboRead" aria-label="悬架合成演示读数"><div class="overviewReadHead"><b id="comboRigReadTitle">悬架 · 三缸演示</b><span>非实测</span></div>
@@ -133,8 +133,8 @@
    </div>
   </section>
  </div>
- <div class="comboPressureLegend"><div class="pressureTones" aria-label="同组压力：蓝青较低，蓝灰压差小，琥珀铜较高"><i class="inkRamp"></i><div class="pressureToneKeys"><span>同组较低</span><span>压差小／待确认</span><span>同组较高</span></div></div><div class="comboAbsScale"><b>绝对压力</b>：小条固定 0–<span data-pmax>55 bar</span>，原始读数不封顶。</div></div>
- <p class="overviewBoundary">两腔压差 ≤0.5 bar 显示蓝灰。悬架合成演示换向后，反向压差至少 3.5 bar 且保持 0.10 s（演示时间）才渐显新色；等待期间保持蓝灰。原始转向读数仍按瞬时压差配色，琥珀铜不表示超限。悬架演示中，两腔由金属活塞隔开，有杆腔油液围绕活塞杆。活塞位置用原 CAD 杆端投影估算；合成压力不表示实际载荷或推力。转向与悬架只共享浏览时间。</p>
+ <div class="comboPressureLegend"><div class="pressureTones" aria-label="油色按绝对压力由浅到深，范围 0 到 110 bar"><i class="inkRamp"></i><div class="pressureToneKeys"><span>0</span><span>55</span><span>110 bar</span></div></div><div class="comboAbsScale"><b>绝对油色</b>：浅麦至深蜂蜜 · 小条量程 0–<span data-pmax>55 bar</span>。</div></div>
+ <p class="overviewBoundary">浅深表示绝对压力，高低文字按同组原始读数比较。转向与悬架油色使用 0.09 s 的显示过渡，读数、条长与回放时间保持原值。剖窗光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
 </details>
 </main>
 <main id="cornerPage">
@@ -155,7 +155,7 @@
    if(d?.type==='studio:height'&&Number.isFinite(d.height)&&d.height>200&&d.height<6000)frame.style.setProperty('--fit',Math.round(d.height)+'px');
  });
  frame.addEventListener('load',()=>{if(frame.getAttribute('src')){frame.classList.add('shown');$('cornerLoad').hidden=true}});
- if(on)frame.src='corner.html?embed=1&v=oil9';
+ if(on)frame.src='corner.html?embed=1&v=oil10';
  const full=$('screenBtn');
  if(!document.fullscreenEnabled)full.hidden=true;
  full.onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{full.hidden=true}};
@@ -180,7 +180,7 @@
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
    await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
-   await load('app/combined.js?v=oil9');
+   await load('app/combined.js?v=oil10');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -190,6 +190,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=hall7"></script><script src="app/renderer.js?v=oil9"></script><script src="app/suspension.js?v=hall7"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=oil10"></script><script src="app/renderer.js?v=oil10"></script><script src="app/suspension.js?v=oil10"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

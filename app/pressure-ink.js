@@ -126,5 +126,41 @@
   });
  }
 
- window.PressureInk=Object.freeze({hex,labels,small,bench,corner,pair,entry,tint,css,applyLegend,motion,span,appearance,approach,series,visualPair});
+ // One absolute value scale for the visual material, independent of pair ranking and readout bar length.
+ const oilScale=110,oilAnchors=['#C1AA75','#A98A54','#8B6939'].map(rgb).map(lab);
+ function oilTone(bar){
+  if(!Number.isFinite(bar))return anchor.missing.slice();
+  const u=2*clamp(bar/oilScale),i=Math.min(1,Math.floor(u)),f=u-i;
+  return fromLab(oilAnchors[i].map((v,j)=>v+(oilAnchors[i+1][j]-v)*f));
+ }
+ function oilPair(a,b,estimated){
+  return pair(a,b).map((p,i)=>{
+   const oilBar=Number.isFinite(p.bar)?(Number.isFinite(estimated?.[i])?estimated[i]:p.bar):null;
+   const color=oilTone(oilBar);
+   return {...p,oilBar,tint:color,css:css(color),colorMode:'absolute-oil'};
+  });
+ }
+ const oilTimeConstant=.09;
+ function oilFilter(source,rows,stride,columns){
+  // Causal material-only exponential response on timestamps. No change to time, pressure or record arrays.
+  const m=columns.length,result=new Float32Array(rows*m),mean=new Float64Array(m);
+  for(let i=0;i<rows;i++){
+   const n=i*stride, step=i===0?1:-Math.expm1(-Math.max(0,source[n]-source[n-stride])/oilTimeConstant);
+   for(let j=0;j<m;j++){
+    const v=source[n+columns[j]];
+    if(!Number.isFinite(v)){result[i*m+j]=NaN;mean[j]=NaN;continue;}
+    mean[j]=i===0||!Number.isFinite(mean[j])?v:mean[j]+step*(v-mean[j]);result[i*m+j]=mean[j];
+   }
+  }
+  return result;
+ }
+ function applyOilLegend(doc){
+  const ramp=Array.from({length:9},(_,i)=>css(oilTone(i*oilScale/8))+' '+(12.5*i)+'%');
+  doc.documentElement.style.setProperty('--oil-ramp','linear-gradient(90deg,'+ramp.join(',')+')');
+ }
+ // Filled cylinders have no free surface. Shimmer is optical only, not measured oil flow.
+ // Phase depends on replay position, never on display time.
+ const oilGLSL='vec3 oilMaterial(vec3 tint,vec3 n,vec3 v,float station,float time,float side,float depth){float facing=abs(dot(n,v));vec3 h=normalize(v+vec3(-.39,.67,.56));float spot=abs(dot(n,h));float broad=pow(spot,12.);float rim=smoothstep(.36,1.,abs(side));float sway=.055*sin(15.0*station)*cos(time*1.40);float u=(side+.31+sway)*4.1;float stripe=exp(-u*u);float ripple=sin(station*27.0)*cos(time*1.52)+.35*sin(station*42.0+.85)*sin(time*.93);vec3 glint=vec3(1.0,.88,.60)*(.060*broad+.095*stripe);return tint*(.76+.13*sqrt(facing)-.16*rim-.11*depth+.020*ripple)+glint;}';
+
+ window.PressureInk=Object.freeze({hex,labels,small,bench,corner,pair,entry,tint,css,applyLegend,motion,span,appearance,approach,series,visualPair,oilScale,oilTone,oilPair,oilFilter,oilTimeConstant,applyOilLegend,oilGLSL});
 })();

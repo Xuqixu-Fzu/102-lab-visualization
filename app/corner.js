@@ -4,13 +4,15 @@ const $=id=>document.getElementById(id);
 const canvas=$('view'), scene=$('scene');
 const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true});
 if(!gl||!window.CORNER_WHEEL){$('sceneState').textContent='三维视图未能启动：请检查浏览器 WebGL 或本地资源';return;}
-const VERT='attribute vec3 aPos,aNor; uniform mat4 uVP,uModel; uniform mat3 uN; varying vec3 normal,world; void main(){vec4 p=uModel*vec4(aPos,1.0); world=p.xyz; normal=uN*aNor; gl_Position=uVP*p;}';
+const VERT='attribute vec3 aPos,aNor; uniform mat4 uVP,uModel; uniform mat3 uN; varying vec3 normal,world; varying vec2 lens; void main(){lens=vec2(aPos.y*.52,aPos.z);vec4 p=uModel*vec4(aPos,1.0); world=p.xyz; normal=uN*aNor; gl_Position=uVP*p;}';
 const FRAG=`
 precision mediump float;
 uniform vec4 uColor;
 uniform vec3 uEye;
-uniform float uShine,uFluid;
+uniform float uShine,uFluid,uOilTime;
 varying vec3 normal,world;
+varying vec2 lens;
+${window.PressureInk.oilGLSL}
 void main(){
  vec3 n=normalize(normal+vec3(0.0,0.000001,0.0));
  vec3 v=normalize(uEye-world);
@@ -22,13 +24,13 @@ void main(){
  float spec=pow(max(dot(normalize(key+v),n),0.),27.0);
  float second=pow(max(dot(normalize(card+v),n),0.),56.0);
  vec3 c=uColor.rgb*diffuse+(spec+.8*second)*uShine*vec3(.78,.92,1.)+rim*(.085+.08*max(dot(n,back),0.))*vec3(.6,.84,1.);
- if(uFluid>.5)c=uColor.rgb*(.93+.07*max(dot(n,key),0.)) + spec*.018;
+ if(uFluid>.5)c=oilMaterial(uColor.rgb,n,v,lens.x,uOilTime,lens.y,0.);
  gl_FragColor=vec4(c,uColor.a);
 }`;
 function shader(k,s){const sh=gl.createShader(k);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VERT));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
 const A={p:gl.getAttribLocation(program,'aPos'),n:gl.getAttribLocation(program,'aNor')};
-const U=Object.fromEntries(['uVP','uModel','uN','uColor','uShine','uFluid','uEye'].map(k=>[k,gl.getUniformLocation(program,k)]));
+const U=Object.fromEntries(['uVP','uModel','uN','uColor','uShine','uFluid','uEye','uOilTime'].map(k=>[k,gl.getUniformLocation(program,k)]));
 const RAD=Math.PI/180,deg=r=>r*RAD;
 const I=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 const T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
@@ -211,7 +213,7 @@ function controls(){
 }
 // One mapping for the GPU cutaway, legend and the pressure cards.
 const PRESSURE_LIMIT=110,ink=window.PressureInk;
-ink.applyLegend(document);
+ink.applyOilLegend(document);
 function press(distance,yaw,auto=state.autoSteer,hold=state.hold){
  // At a fixed position, read the same instantaneous demonstration pressure in both directions of scrubbing.
  if(!hold)return window.DemoPressure.pair(0,32,29,44);
@@ -220,11 +222,10 @@ function press(distance,yaw,auto=state.autoSteer,hold=state.hold){
  const rate=(poseAt(b,steer(b),true).len-poseAt(a,steer(a),true).len)*ROAD_SPEED/(b-a)*1000;
  return window.DemoPressure.pair(rate,45,29,44);
 }
-// Only hue in the oil changes. A wide, continuous comparison ramp limits large visual changes near reversal.
+// The oil material follows absolute bar; relative chamber roles remain instantaneous.
 function classifyPressures(p){
- const d=p.cap-p.rod,w=clamp((Math.abs(d)-1.5)/(18-1.5),0,1),tone={sign:Math.sign(d),amount:w*w*(3-2*w)};
- const [a,b]=ink.visualPair(p.cap,p.rod,tone),entry=x=>({...x,value:x.bar,status:x.role,color:x.tint,paintState:x.paintState==="waiting"?"muted":x.paintState});
- return {cap:entry(a),rod:entry(b),scaleBar:[0,PRESSURE_LIMIT],nearDifferenceBar:ink.small,fullDifferenceBar:18,display:tone};
+ const [a,b]=ink.oilPair(p.cap,p.rod),entry=x=>({...x,value:x.bar,status:x.role,color:x.tint});
+ return {cap:entry(a),rod:entry(b),scaleBar:[0,PRESSURE_LIMIT],nearDifferenceBar:ink.small,colorMode:'absolute-oil'};
 }
 function shadows(){
  gl.depthMask(false);
@@ -306,6 +307,7 @@ function render(){
  cyl(path(armTip,steerAxis,-.072),path(armTip,steerAxis,-.028),.037,steerCap,.21);
  ball(armTip,.043,steerCap,.21);
  cyl(add(armTip,[0,-.053,0]),add(armTip,[0,.053,0]),.022,steerSteel,.21);
+ gl.uniform1f(U.uOilTime,distance/ROAD_SPEED);
  // Section drawn along the same axis as both joints, piston, tube and gland.
  const C=u=>path(top,axis,u),q=len-STRUT_ROD,p=press(distance,d),pressure={...classifyPressures(p),strokeSpeedMMps:p.velocity,axis};
  const cr=pressure.cap.color,br=pressure.rod.color;
