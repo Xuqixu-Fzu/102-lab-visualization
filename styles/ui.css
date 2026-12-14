@@ -73,3 +73,13 @@ body{--head:72px;background:var(--base)}
 @media(max-width:640px){body{--head:56px}.pageHead{padding:0 13px;gap:9px;grid-template-columns:1fr auto 1fr}.monogram{width:38px}.status span{display:none}.labTabs{gap:14px}.labTabs button{font-size:13px;padding:0 2px;gap:6px}.labTabs .icon{width:16px;height:16px}
 #combinedPage{--pad:14px}.bench .toolbar{display:block;padding-top:13px}.benchHeading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.benchHeading h1{order:-1;margin:0}.overviewTools{justify-content:space-between}.overviewTools .seg button{font-size:12px;padding:0 9px}.overviewRig button{min-width:41px}.overviewView button .icon{display:none}.overviewRead summary{gap:10px;min-height:52px}.overviewRead summary b{font-size:12px;white-space:nowrap}.overviewRead summary span{font-size:10px}.overviewTime b{font-size:16px}.overviewBranches{grid-template-columns:1fr}.overviewControls{gap:7px}.overviewControls select{font-size:12px;padding:4px 5px}.overviewControls .transport{gap:5px}.comboPressureLegend{padding-block:12px}.rigPills span{font-size:10px;bottom:14px;padding:4px 7px}.pChipGroup{gap:6px 10px}.pChip{font-size:11px}.overviewReadHead span{font-size:10px}}
 @media(max-width:353px){.labTabs{gap:10px}.labTabs .icon{display:none}.overviewTools .seg button{font-size:11px;padding-inline:7px}.overviewControls .transport{gap:0}.overviewControls select{font-size:11px;padding-inline:3px}.overviewRig button{min-width:35px}}
+
+/* Focused bench: each projected leader follows only an active cylinder. */
+.suspMarkers{position:absolute;inset:0;pointer-events:none}
+.suspMarker{position:absolute;transform:translateY(-50%);z-index:3;padding:4px 6px;border:1px solid #3b5865;border-radius:4px;background:#10212bed;color:#e3eff3;font-size:11px;line-height:1.2;white-space:nowrap}
+.suspMarker[data-side=left]{transform:translate(-100%,-50%)}
+.suspMarker::before{content:'';position:absolute;top:50%;right:100%;width:var(--lead);height:1px;background:#72a5af}
+.suspMarker[data-side=left]::before{right:auto;left:100%}
+@media(max-width:640px){.suspMarker{font-size:10px;padding:3px 4px}}
+.suspMarker:not([data-part=load]){padding-right:15px}
+.suspMarker:not([data-part=load])::after{content:'';position:absolute;right:4px;top:50%;width:5px;height:11px;transform:translateY(-50%);border-radius:2px;background:linear-gradient(to bottom,var(--rod-ink) 0 45%,#1b313c 45% 55%,var(--cap-ink) 55% 100%)}

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=pressure2"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=bench3"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -87,6 +87,15 @@
  </div>
  <div class="scene combinedScene"><canvas id="comboCanvas" aria-label="同一三维视窗显示转向与悬架台架" tabindex="0"></canvas>
   <div id="comboError" role="status" hidden>正在载入台架模型…</div>
+  <div class="suspMarkers" aria-hidden="true">
+   <span class="suspMarker" data-part="load" data-side="right" hidden>负载缸</span>
+   <span class="suspMarker" data-part="mid" data-side="right" hidden>悬架缸</span>
+   <span class="suspMarker" data-part="bottom" data-side="left" hidden>路况缸</span>
+   <span class="suspMarker" data-part="leftMid" data-side="left" hidden>左悬架缸</span>
+   <span class="suspMarker" data-part="rightMid" data-side="right" hidden>右悬架缸</span>
+   <span class="suspMarker" data-part="leftRoad" data-side="left" hidden>左路况缸</span>
+   <span class="suspMarker" data-part="rightRoad" data-side="right" hidden>右路况缸</span>
+  </div>
   <div class="rigPills"><span id="comboTagSteer" title="压力测点未标定到 CAD 腔位，转向剖面用灰色">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
@@ -118,7 +127,7 @@
   </section>
  </div>
  <div class="comboPressureLegend"><div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale"></i><i class="lowScale"></i></div><span data-pmax>55 bar</span></div><span>同组高压红、低压蓝，近等压灰。</span></div>
- <p class="overviewBoundary">悬架缸杆朝上，无杆腔在下侧、有杆腔在上侧。合成压力按各缸相对伸缩变化，不表示实际载荷或推力。转向与悬架只共享浏览时间。</p>
+ <p class="overviewBoundary">台架下端为无杆腔、上端为有杆腔；两色之间的金属分界由原 CAD 杆端投影估算。压力为合成演示，不表示实际载荷或推力。转向与悬架只共享浏览时间。</p>
 </details>
 </main>
 <main id="cornerPage">
@@ -164,7 +173,7 @@
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
    await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js'].map(load));
-   await load('app/combined.js?v=pressure2');
+   await load('app/combined.js?v=bench3');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -174,6 +183,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/renderer.js?v=pressure2"></script><script src="app/suspension.js?v=pressure2"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/renderer.js?v=bench3"></script><script src="app/suspension.js?v=bench3"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

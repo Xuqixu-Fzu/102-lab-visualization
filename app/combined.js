@@ -79,7 +79,7 @@ async function enter(focus){
    const script=document.createElement('script');script.src='assets/geometry/suspension-animation.js';script.onload=r;script.onerror=()=>j(Error('悬架几何文件不可用'));document.head.append(script);
   });
   parts=await window.loadSuspensionAnimation();
-  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')]});
+  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')]});
   renderer.mountCombined(parts,demo.config,preset,last);
   el.hidden=true;trace(index,false);
  })().catch(e=>{renderer=null;parts=null;el.textContent='CAD 未加载；读数仍可回放。 '+e.message;console.error(e);}).finally(()=>{loader=null;});
@@ -104,6 +104,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.combinedController={enter,pause,chooseRig,viewTo};
 window.combinedInspect=()=>({ready:Boolean(renderer&&parts),index,playing,preset,rig,sourceParts:parts?.parts,turnTriangles:renderer?.triangleCount,last,
  movement:last?CADRenderer.suspensionPose(last.suspension):null,
+ pressureSections:renderer?.sections(),
  steeringCutaway:last?CADRenderer.cutawaySections(last.steering.alpha,last.steering.beta):null,
  cameraCount:1,camera:renderer?.combinedViewInfo(),canvasCount:document.querySelectorAll('#combinedPage .scene canvas').length});
 applyRig();

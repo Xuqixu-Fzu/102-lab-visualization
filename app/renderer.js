@@ -135,6 +135,7 @@ const dualSuspensionGeometry=Object.freeze({
  right:{lower:[.434192653,1.090440,-.001],upper:[.343645,1.689579,-.001],road:{x:.434192653,z:0,lo:.336,hi:.865,divider:.661,radius:.074}}
 });
 const dualUnused=new Set(['cyl-bottom-body','cyl-bottom-rod','cyl-mid-body','cyl-mid-rod']);
+const triUnused=g=>/^cyl-(left|right)-/.test(g)||/^clevis-(left|right)-(upper|lower)$/.test(g);
 const dualGuidePositions=[-.500807347,.569192653];
 const dualTravelLimitMm=20, dualGuideBearingY=1.931579;
 function fiveCylinderPose(f){
@@ -160,18 +161,56 @@ function fiveCylinderPose(f){
   guideDatumY:dualGuideBearingY,guideFollowerY:dualGuideBearingY+carrierY,guideRailOffsetsY:[0,0],
   guideBoundsY:[dualGuideBearingY-dualTravelLimitMm*.001,dualGuideBearingY+dualTravelLimitMm*.001]};
 }
-// Geometry for the inclined side-cylinder cutaway, using the very same pin-to-pin axis as the CAD parts.
-function inclinedFluidTube(origin,axis,lo,hi,radius){
- const v=[],side=[axis[1],-axis[0],0],z=[0,0,1],segments=32;
- const pos=(d,a)=>origin.map((x,i)=>x+axis[i]*d+radius*(side[i]*Math.cos(a)+z[i]*Math.sin(a)));
- const normal=a=>side.map((x,i)=>x*Math.cos(a)+z[i]*Math.sin(a));
- const tri=(p,q,r,a,b,c)=>v.push(...p,...a,...q,...b,...r,...c);
- const floor=origin.map((x,i)=>x+lo*axis[i]),ceil=origin.map((x,i)=>x+hi*axis[i]),down=axis.map(x=>-x);
- for(let i=0;i<segments;i++){
-  const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments,la=pos(lo,a),lb=pos(lo,b),ha=pos(hi,a),hb=pos(hi,b),na=normal(a),nb=normal(b);
-  tri(la,lb,hb,na,nb,nb);tri(la,hb,ha,na,nb,na);tri(floor,la,lb,down,down,down);tri(ceil,hb,ha,axis,axis,axis);
+const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
+const vertical=[0,1,0];
+function sectionDefs(cfg){
+ const v=(key,id,cfg,inner)=>({key,id,lo:cfg.lo,hi:cfg.hi,radius:cfg.radius,inner,origin:[cfg.x,0,cfg.z],axis:vertical,fallback:cfg.divider});
+ return [v('bottom','cyl-bottom',cfg.road,.052),v('mid','cyl-mid',cfg.mid,.056),...['left','right'].flatMap(side=>{
+  const g=dualSuspensionGeometry[side],id='cyl-'+side;
+  return [v(side+'Road',id,g.road,.052),{key:side+'Mid',id:id+'-link',origin:g.lower,axis:nrm(sub(g.upper,g.lower)),lo:.077,hi:.452,radius:.035,inner:.026,fallback:.24}];
+ })];
+}
+// The existing imported CAD has isolated rods. Project each inboard end onto its own axis.
+// This is the visible demonstration divider, not an assertion about the hidden physical piston crown.
+function estimateDividers(parts,cfg){
+ return Object.fromEntries(sectionDefs(cfg).map(c=>{
+  let d=Infinity;
+  for(const m of parts)if(m.g===c.id+'-rod'){
+   const v=m.vertices;for(let i=0;i<v.length;i+=6){const t=(v[i]-c.origin[0])*c.axis[0]+(v[i+1]-c.origin[1])*c.axis[1]+(v[i+2]-c.origin[2])*c.axis[2];d=Math.min(d,t);}
+  }
+  return [c.key,Number.isFinite(d)?d:c.fallback];
+ }));
+}
+function suspensionSections(cfg,f,dividers,m=suspensionPose(f)){
+ const five=m.configuration==='five', list=sectionDefs(cfg).filter((_,i)=>five?i>=2:i<2);
+ return list.map(c=>{
+  const side=c.key.startsWith('left')?'left':'right', b=m.branches?.[side], mid=c.key==='mid'||c.key.endsWith('Mid');
+  const d=dividers[c.key]??c.fallback, q=five?f[side]:f; let {origin,axis}=c, travel=0;
+  if(five&&mid){origin=b.lower;axis=b.axis;travel=b.relativeMm*.001;}
+  else if(five)travel=b.roadRodY;
+  else if(mid){origin=plus(origin,[0,m.midBodyY,0]);travel=m.relativeMidMm*.001;}
+  else travel=m.roadRodY;
+  const split=clamp(d+travel,c.lo+.020,c.hi-.020), pair=mapPair(mid?q?.pA:q?.roadPA,mid?q?.pB:q?.roadPB);
+  return {...c,group:c.id+'-body',origin,axis,split,splitNeutral:d,unclamped:d+travel,pair};
+ });
+}
+// Render an annular rod-side chamber, with a view-facing cut so the rod and divider remain visible.
+function chamberSlice(c,a,b,r,inner,eye){
+ const start=c.axis===vertical?.66:.54,end=2*Math.PI-start,seg=28,out=[],w=sub(eye,mult(c.axis,dot(eye,c.axis))),
+       e=Math.hypot(...w)>.0001?nrm(w):nrm(cross(c.axis,[0,0,1])), k=nrm(cross(c.axis,e)), neg=mult(c.axis,-1);
+ const at=(d,r,n)=>plus(plus(c.origin,mult(c.axis,d)),mult(n,r));
+ const normal=t=>plus(mult(e,Math.cos(t)),mult(k,Math.sin(t)));
+ const tri=(p,q,s,n,o,u)=>out.push(...p,...n,...q,...o,...s,...u);
+ const quad=(a,b,c,d,n)=>{tri(a,b,c,n,n,n);tri(a,c,d,n,n,n);};
+ for(let i=0;i<seg;i++){
+  const n=normal(start+(end-start)*i/seg),o=normal(start+(end-start)*(i+1)/seg);
+  const p=at(a,r,n),q=at(a,r,o),s=at(b,r,n),t=at(b,r,o),x=at(a,inner,n),y=at(a,inner,o),z=at(b,inner,n),h=at(b,inner,o);
+  tri(p,q,t,n,o,o);tri(p,t,s,n,o,n);quad(p,q,y,x,neg);quad(s,t,h,z,c.axis);
+  if(inner>0){const N=mult(n,-1),O=mult(o,-1);tri(x,h,y,N,O,O);tri(x,z,h,N,N,O);}
+  if(i===0)quad(p,s,z,x,mult(cross(c.axis,n),-1));
+  if(i===seg-1)quad(q,t,h,y,cross(c.axis,o));
  }
- return new Float32Array(v);
+ return new Float32Array(out);
 }
 
 /* One ideal kinematic demonstration, not suspension dynamics:
@@ -201,7 +240,7 @@ function create(canvas,option={}){
  const dynamic=option.noDefault?[]:window.CAD_MESHES.map(upload);const staticMeshes={};
  const steerMin=Math.min(...dynamic.filter(m=>m.c==='tire').map(m=>m.yMin));const steerGrounding=Number.isFinite(steerMin)?-steerMin:0;
  let suspGrounding=0;
- let suspConfig=null,suspBounds=null,suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
+ let suspConfig=null,suspBounds=null,suspDividers={},suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
  let combinedPreset='isometric';
  let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null]], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
@@ -209,6 +248,8 @@ function create(canvas,option={}){
  const gridWide=[]; for(let i=-16;i<=16;i++){const k=i/4;gridWide.push(k,-.003,-1.35,0,0,0,k,-.003,1.35,0,0,0);}
  for(let i=-5;i<=5;i++){const k=i/4;gridWide.push(-4,-.003,k,0,0,0,3.75,-.003,k,0,0,0);}
  const floor=upload({g:'fixed',c:'grid',vertices:new Float32Array(gridWide)});
+ const gridFocus=[];for(let i=-7;i<=7;i++){const p=i*.20;gridFocus.push(p,-.003,-.95,0,0,0,p,-.003,.95,0,0,0);if(Math.abs(i)<=5)gridFocus.push(-1.40,-.003,p,0,0,0,1.40,-.003,p,0,0,0);}
+ const focusFloor=upload({g:'fixed',c:'grid',vertices:new Float32Array(gridFocus)});
  const cutBuffer={g:'fixed',c:'steel',buf:gl.createBuffer(),len:0};
  function draw(a=0,b=0,p=[null,null,null,null]){args=[a,b,p];
  function renderCut(q,x0,x1,r,color,fluid=true){const v=makeTube(q,x0,x1,r);gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer.buf);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);cutBuffer.g=q.g;cutBuffer.len=v.length/6;one(cutBuffer,false,color,1,0,fluid);}
@@ -217,11 +258,34 @@ function create(canvas,option={}){
   gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
   const e=[Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)], rr=nrm(cross([0,1,0],e)), up=nrm(cross(e,rr));
   gl.uniform3fv(u.right,rr);gl.uniform3fv(u.up,up);gl.uniform3fv(u.eye,e);gl.uniform3fv(u.center,center);
-  const ar=w/h, fittedSpan=active===combinedScene&&combinedPreset!=='suspension'?Math.max(span,6.95*Math.min(1.40,ar)/ar):span;gl.uniform2f(u.sc,2*zoom/fittedSpan*Math.min(1,1.40/ar),2*zoom/fittedSpan*Math.min(1.40,ar));gl.uniform1f(u.farD,span*6);
+  const ar=w/h,focus=active===combinedScene&&combinedPreset==='suspension';
+  const fittedSpan=active===combinedScene&&!focus?Math.max(span,6.95*Math.min(1.40,ar)/ar):span;
+  let spanX=2*zoom/fittedSpan*Math.min(1,1.40/ar),spanY=spanX*ar;
+  if(focus){
+   const b=suspBounds,corners=[];
+   for(const x of [b.min[0],b.max[0]])for(const y of [b.min[1],b.max[1]])for(const z of [b.min[2],b.max[2]])corners.push(sub([x+1.74,y+suspGrounding,z],center));
+   const ex=Math.max(...corners.map(q=>Math.abs(dot(rr,q)))),ey=Math.max(...corners.map(q=>Math.abs(dot(up,q))));
+   spanX=zoom*Math.min(.79/ex,.84/(ey*ar));spanY=spanX*ar;
+  }
+  gl.uniform2f(u.sc,spanX,spanY);gl.uniform1f(u.farD,span*6);
   const ps=pose(a,b), both=active===combinedScene, which=(active==='dynamic'||both)?dynamic:staticMeshes[active];
   let rigOffset=[0,0,0],rotRig=[1,0];
 
-  const steerLayout=[-2.03,steerGrounding,0], suspLayout=[1.74,suspGrounding,0], spanX=2*zoom/fittedSpan*Math.min(1,1.40/ar), spanY=2*zoom/fittedSpan*Math.min(1.40,ar);
+  const steerLayout=[-2.03,steerGrounding,0], suspLayout=[1.74,suspGrounding,0];
+  const project=(p,offset)=>{const d=sub(plus(p,offset),center);return [(.5+.5*dot(d,rr)*spanX)*canvas.clientWidth,(.5-.5*dot(d,up)*spanY)*canvas.clientHeight];};
+  const marks=option.suspLabels;
+  const annotate=(lengths,m)=>{
+   if(!marks)return;
+   for(const label of marks){
+    const key=label.dataset.part,c=lengths.find(q=>q.key===key),p=key==='load'?[.03419,2.25,0]:c&&plus(c.origin,mult(c.axis,(c.lo+c.hi)*.5));
+    label.hidden=!focus||!p;if(label.hidden)continue;
+    if(c){label.style.setProperty('--rod-ink',c.pair[1].css);label.style.setProperty('--cap-ink',c.pair[0].css);}
+    const [x,y]=project(p,suspLayout),w=canvas.clientWidth,h=canvas.clientHeight,side=label.dataset.side==='left'?-1:1;
+    if(x<24||x>w-24||y<15||y>h-18){label.hidden=true;continue;}
+    const bw=label.offsetWidth,delta=Math.round(Math.min(64,Math.max(25,w*.061))),edge=side<0?clamp(x-delta,10+bw,w-10):clamp(x+delta,10,w-bw-10);
+    label.style.left=edge+'px';label.style.top=y+'px';label.style.setProperty('--lead',Math.abs(edge-x)+'px');
+   }
+  };
   function rigCaptions(){
    const labels=option.combinedLabels;if(!labels||labels.length!==2)return;
    const marks=[steerLayout,suspLayout].map(v=>{
@@ -245,22 +309,13 @@ function create(canvas,option={}){
 
   function renderSuspensionScene(){
    const movement=suspensionPose(suspFrame),five=movement.configuration==='five';
-   const lengths=five?['left','right'].flatMap(side=>{
-    const g=dualSuspensionGeometry[side],m=movement.branches[side],f=suspFrame[side];
-    return [
-     {group:'cyl-'+side+'-body',cfg:g.road,body:0,piston:m.roadRodY,pair:mapPair(f?.roadPA,f?.roadPB)},
-     {group:'cyl-'+side+'-link-body',axis:m.axis,pin:m.lower,radius:.033,lo:.058,hi:.451,split:.255+m.relativeMm*.001,pair:mapPair(f?.pA,f?.pB)}
-    ];
-   }):[
-    {group:'cyl-bottom-body',cfg:suspConfig.road,body:0,piston:movement.roadRodY,pair:mapPair(suspFrame.roadPA,suspFrame.roadPB)},
-    {group:'cyl-mid-body',cfg:suspConfig.mid,body:movement.midBodyY,piston:0,pair:mapPair(suspFrame.pA,suspFrame.pB)}
-   ];
-   const shells=[], ghost=[];
+   const lengths=suspensionSections(suspConfig,suspFrame,suspDividers,movement);
+   const shells=[];
    for(const m of staticMeshes[suspensionStatic]){
     const dz=movement.offsets[m.g]||0;
     if(five&&dualUnused.has(m.g))continue;
     if(lengths.some(c=>c.group===m.g))shells.push(m);
-    else if(!five&&(m.g||'').includes('-link-'))ghost.push(m);
+    else if(!five&&triUnused(m.g))continue;
     else one(m,false,m.g==='cyl-top-body'?[.54,.65,.69]:null,1,dz,false,movement.transforms?.[m.g]);
    }
    function drawTube(v,col,fluid){
@@ -268,22 +323,10 @@ function create(canvas,option={}){
     cutBuffer.g='fixed';cutBuffer.len=v.length/6;one(cutBuffer,false,col,1,0,fluid);
    }
    for(const c of lengths){
-    if(c.axis){
-     const gap=.006,split=clamp(c.split,c.lo+.028,c.hi-.028);
-     drawTube(inclinedFluidTube(c.pin,c.axis,c.lo,split-gap,c.radius),c.pair[0].tint,true);
-     drawTube(inclinedFluidTube(c.pin,c.axis,split+gap,c.hi,c.radius),c.pair[1].tint,true);
-     drawTube(inclinedFluidTube(c.pin,c.axis,split-gap,split+gap,c.radius*1.03),[.62,.68,.72],false);
-     continue;
-    }
-    const cfg=c.cfg,gap=.0075,lo=cfg.lo+c.body,hi=cfg.hi+c.body,split=clamp(cfg.divider+c.piston,lo+.029,hi-.029);
-    const pipe=(l,h,r,col,fluid=true)=>{
-     const v=makeVerticalTube(cfg,l,h,r);gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer.buf);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);
-     cutBuffer.g='fixed';cutBuffer.len=v.length/6;one(cutBuffer,false,col,1,0,fluid);
-    };
-    // Vertical rods point +Y. Cap-side chamber lies below each piston.
-    pipe(lo,split-gap,cfg.radius,c.pair[0].tint);
-    pipe(split+gap,hi,cfg.radius,c.pair[1].tint);
-    pipe(split-gap,split+gap,cfg.radius*1.02,[.62,.68,.72],false);
+    const gap=.006;
+    drawTube(chamberSlice(c,c.lo,c.split-gap,c.radius,0,e),c.pair[0].tint,true);
+    drawTube(chamberSlice(c,c.split+gap,c.hi,c.radius,c.inner,e),c.pair[1].tint,true);
+    drawTube(chamberSlice(c,c.split-gap,c.split+gap,c.radius*1.045,0,e),[.72,.78,.82],false);
    }
    // CAD guides stay fixed. Highlight the actual sliding bearings on the carriage.
    // Thin neighboring grey marks indicate the synthetic travel reference, not CAD hard stops.
@@ -298,7 +341,7 @@ function create(canvas,option={}){
     drawTube(makeVerticalTube({x:gaugeX,z:.015},y-.0033,y+.0033,.014),[.93,.67,.22],false);
    }
    gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-   ghost.forEach(m=>one(m,false,[.44,.56,.60],.35));
+   annotate(lengths,movement);
    shells.forEach(m=>one(m,false,[.66,.78,.84],.105,movement.offsets[m.g]||0,false,movement.transforms?.[m.g]));
    gl.disable(gl.BLEND);gl.depthMask(true);
    return;
@@ -306,7 +349,11 @@ function create(canvas,option={}){
 
   if(active===suspensionStatic){renderSuspensionScene();return;}
   if(active!=='dynamic'&&!both){which.forEach(m=>one(m));return;}
-  if(both){one(floor,true,[.16,.235,.28]);rigOffset=steerLayout;rotRig=[Math.cos(Math.PI-.30),Math.sin(Math.PI-.30)];}else one(grid,true);
+  if(both){
+   if(focus){option.combinedLabels?.forEach(label=>label.hidden=true);rigOffset=suspLayout;rotRig=[1,0];one(focusFloor,true,[.16,.235,.28]);renderSuspensionScene();return;}
+   one(floor,true,[.16,.235,.28]);
+   rigOffset=steerLayout;rotRig=[Math.cos(Math.PI-.30),Math.sin(Math.PI-.30)];
+  }else one(grid,true);
   const casing=[];
   which.forEach(m=>{if(m.c==='pressure')casing.push(m);else one(m);});
   const chambers=cutawaySections(a,b);
@@ -333,7 +380,7 @@ function create(canvas,option={}){
 
  function mountSuspension(parts,config) {
   suspConfig=config;
-  if(!staticMeshes[suspensionStatic])staticMeshes[suspensionStatic]=parts.map(upload);
+  if(!staticMeshes[suspensionStatic]){staticMeshes[suspensionStatic]=parts.map(upload);suspDividers=estimateDividers(parts,config);}
   suspBounds=parts.bounds;active=suspensionStatic;viewSuspension('overall');
  }
  function viewSuspension(mode) {
@@ -350,7 +397,7 @@ function create(canvas,option={}){
 
  function mountCombined(parts,config,preset='isometric',frame) {
   suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];active=combinedScene;
-  if(!staticMeshes[suspensionStatic])staticMeshes[suspensionStatic]=parts.map(upload);
+  if(!staticMeshes[suspensionStatic]){staticMeshes[suspensionStatic]=parts.map(upload);suspDividers=estimateDividers(parts,config);}
   // Install the complete first pose before drawing the large paired model once.
   if(frame){suspFrame=frame.suspension;const f=frame.steering;args=[f.alpha,f.beta,f.pressures];}
   viewCombined(preset);
@@ -358,7 +405,7 @@ function create(canvas,option={}){
  function viewCombined(mode='isometric') {
   if(!suspConfig)return;
   active=combinedScene;combinedPreset=mode;zoom=1;
-  if(mode==='suspension'){center=[1.74,1.49,0];span=3.8;yaw=.06;pitch=.12;}
+  if(mode==='suspension'){center=plus(mult(plus(suspBounds.min,suspBounds.max),.5),[1.74,suspGrounding,0]);span=3.8;yaw=.06;pitch=.12;}
   else{center=[-.33,1.41,0];span=5.15;yaw=mode==='front'?0:-.22;pitch=mode==='front'?.075:.26;}
   draw(...args);
  }
@@ -366,7 +413,7 @@ function create(canvas,option={}){
   suspFrame=demo;if(active===combinedScene)draw(alpha,beta,pressures);
  }
 
- return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom}),mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
+ return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom}),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
 window.CADRenderer={create,decode,pose,heat,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);
