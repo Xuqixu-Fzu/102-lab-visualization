@@ -5,6 +5,7 @@ const inputs={ack:{meta:ACK_META,bytes:ACK_BYTES,start:ACK_META.onset},crab:{met
 const rigButtons=[['three','comboRigThree'],['five','comboRigFive']], views=[['isometric','comboIso'],['front','comboFront'],['suspension','comboSuspFocus']];
 let renderer=null,parts=null,loader=null,index=0,record='ack',rig=['5','five'].includes(search.get('rig'))?'five':'three',
  cache={},steering,duration=demo.duration,playing=false,begin=0,base=0,speed=1,preset='isometric',last=null;
+const showOil=$('comboOil');
 function choose(k){
  record=k;if(!cache[k])cache[k]=new Float64Array(CADRenderer.decode(inputs[k].bytes));steering=cache[k];
 }
@@ -46,7 +47,7 @@ function trace(i,draw=true){
   $('comboMM').textContent=suspended.roadMm.toFixed(2);
   $('comboRigState').textContent=phase(suspended.roadVelocity)+' · 悬架缸 '+phase(suspended.midVelocity)+' '+mm(suspended.midRelMm)+' · 负载缸中位';
  }
- // Measured colours apply to REC chips, not to uncalibrated CAD chambers.
+ // The actual pairs are drawn in the cutaway comparison, never assigned to piston ends.
  // Mount card values only when the panel is visible, but also fill its initial/seek values.
  if($('comboReadDrawer').open||!playing){
   const p=CADRenderer.pressureDisplay;
@@ -85,8 +86,9 @@ async function enter(focus){
    const script=document.createElement('script');script.src='assets/geometry/suspension-animation.js';script.onload=r;script.onerror=()=>j(Error('悬架几何文件不可用'));document.head.append(script);
   });
   const loaded=await Promise.all([window.loadSuspensionAnimation(),window.loadSteeringSupport?.()??null]);parts=loaded[0];
-  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboSpLabel'),$('comboSphLabel')],steerLeaders:[$('spLeader'),$('sphLeader')],steerRailNote:$('steerRailNote')});
+  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboSpLabel'),$('comboSphLabel')],steerLeaders:[$('spLeader'),$('sphLeader')],steerOilNote:$('steerOilNote')});
   renderer.mountCombined(parts,demo.config,preset,last,loaded[1]);
+  if(!showOil.checked)renderer.showOil(false);
   el.hidden=true;trace(index,false);
  })().catch(e=>{renderer=null;parts=null;el.textContent='CAD 未加载；读数仍可回放。 '+e.message;console.error(e);}).finally(()=>{loader=null;});
  await loader;
@@ -99,6 +101,7 @@ $('comboPlay').onclick=()=>{
 $('comboReset').onclick=()=>{pause();trace(0);};
 $('comboRecord').onchange=()=>{pause();choose($('comboRecord').value);trace(index);};
 $('comboSpeed').onchange=()=>{begin=performance.now();base=demo.sampleAt(index,rig).t;speed=Number($('comboSpeed').value);};
+showOil.addEventListener('change',()=>renderer?.showOil(showOil.checked));
 clock.max=String(demo.rows-1);clock.oninput=()=>{pause();trace(Number(clock.value));};
 $('comboReadDrawer').addEventListener('toggle',()=>{if($('comboReadDrawer').open)trace(index,false);});
 for(const [k,id] of rigButtons)$(id).onclick=()=>chooseRig(k);

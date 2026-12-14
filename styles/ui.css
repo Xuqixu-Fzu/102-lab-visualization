@@ -81,8 +81,6 @@ body{--head:72px;background:var(--base)}
 .suspMarker::before{content:'';position:absolute;top:50%;right:100%;width:var(--lead);height:1px;background:#72a5af}
 .suspMarker[data-side=left]::before{right:auto;left:100%}
 @media(max-width:640px){.suspMarker{font-size:10px;padding:3px 4px}}
-.suspMarker:not([data-part=load]){padding-right:15px}
-.suspMarker:not([data-part=load])::after{content:'';position:absolute;right:4px;top:50%;width:5px;height:11px;transform:translateY(-50%);border-radius:2px;background:linear-gradient(to bottom,var(--rod-ink) 0 45%,#1b313c 45% 55%,var(--cap-ink) 55% 100%)}
 
 /* Example swatches encode only paired difference; bars use a shared fixed absolute scale. */
 .pressureTones{display:grid;gap:5px;width:min(100%,276px);line-height:1.25}.pressureTones .inkRamp{display:block;height:5px;border-radius:4px;background:var(--pressure-ramp)}
@@ -103,5 +101,8 @@ body{--head:72px;background:var(--base)}
 .combinedScene{background:radial-gradient(ellipse at 50% 58%,#304047 0,#23303a 49%,#101b24 88%)}
 @media(max-width:650px){.recPressure{padding:4px 5px}.recPressure>small{font-size:9px}.recPressure .rpValues{font-size:9px;gap:4px}.recPressure .rpValues span{gap:2px}}
 
-.steerRailNote{position:absolute;left:clamp(14px,2.5vw,36px);bottom:16px;border:1px solid #546772;border-radius:5px;background:#131f28c9;padding:4px 7px;color:#b8c7cc;line-height:1.2;font-size:11px;z-index:2;pointer-events:none}
-@media(max-width:650px){.steerRailNote{bottom:46px;left:12px;font-size:9px;padding:3px 5px}}
+.steerOilNote{position:absolute;left:clamp(14px,2.5vw,36px);bottom:16px;border:1px solid #546772;border-radius:5px;background:#131f28c9;padding:4px 7px;color:#b8c7cc;line-height:1.2;font-size:11px;z-index:2;pointer-events:none}
+@media(max-width:650px){.steerOilNote{bottom:46px;left:12px;font-size:9px;padding:3px 5px}}
+
+.overviewOil{display:flex;align-items:center;gap:7px;margin:12px 0;color:#c1d2d7;font-size:12px;cursor:pointer}
+.overviewOil input{accent-color:#71beaf}
