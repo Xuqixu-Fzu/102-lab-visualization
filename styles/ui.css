@@ -67,7 +67,7 @@ body{--head:72px;background:var(--base)}
 .overviewBranches .pLabeled>span{width:auto}.overviewBranches .pLabeled{display:grid;gap:3px}
 .comboPressureLegend{min-height:57px;gap:12px;color:#a8bccc;font-size:12px}
 .pairScale>div{width:150px;display:grid;gap:3px}.pairScale i{height:4px;border-radius:2px}
-.highScale{background:linear-gradient(90deg,var(--p-high-light),var(--p-high-dark))}.lowScale{background:linear-gradient(90deg,var(--p-low-light),var(--p-low-dark))}.overviewBoundary{padding-bottom:20px}
+.highScale{background:linear-gradient(90deg,var(--pressure-equal),var(--pressure-high))}.lowScale{background:linear-gradient(90deg,var(--pressure-equal),var(--pressure-low))}.overviewBoundary{padding-bottom:20px}
 @media(max-width:1020px){.overviewControls label>span{display:none}.overviewReadings{grid-template-columns:1fr}.overviewTools{gap:14px}}
 @media(max-width:900px){body{--head:64px}#cornerFrame{height:var(--fit,1230px)}.status{gap:10px}.wordmark{display:none}.bench{min-height:auto;grid-template-rows:auto clamp(325px,65vw,560px) auto}.overviewControls{flex-wrap:wrap;gap:10px 20px}.overviewTime{order:5;flex:1 1 100%}.overviewControls label:nth-of-type(1){margin-left:auto}.bench .toolbar{padding-top:15px}.overviewTools{gap:10px}.overviewControls{padding-block:12px}.setting>span{display:none}.benchHeading .kicker{font-size:9px}.benchHeading h1{font-size:19px}.status span{font-size:11px}}
 @media(max-width:640px){body{--head:56px}.pageHead{padding:0 13px;gap:9px;grid-template-columns:1fr auto 1fr}.monogram{width:38px}.status span{display:none}.labTabs{gap:14px}.labTabs button{font-size:13px;padding:0 2px;gap:6px}.labTabs .icon{width:16px;height:16px}
@@ -83,3 +83,11 @@ body{--head:72px;background:var(--base)}
 @media(max-width:640px){.suspMarker{font-size:10px;padding:3px 4px}}
 .suspMarker:not([data-part=load]){padding-right:15px}
 .suspMarker:not([data-part=load])::after{content:'';position:absolute;right:4px;top:50%;width:5px;height:11px;transform:translateY(-50%);border-radius:2px;background:linear-gradient(to bottom,var(--rod-ink) 0 45%,#1b313c 45% 55%,var(--cap-ink) 55% 100%)}
+
+/* Example swatches encode only paired difference; bars use a shared fixed absolute scale. */
+.pressureTones{display:grid;gap:5px;width:min(100%,276px);line-height:1.25}.pressureTones .inkRamp{display:block;height:5px;border-radius:4px;background:var(--pressure-ramp)}
+.pressureToneKeys{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#afc0cd;white-space:nowrap}
+.inkKey{display:inline-block;width:8px;height:8px;vertical-align:baseline;margin-right:5px;border-radius:3px;background:var(--chamber-ink)}
+.comboRead .pChip{position:relative;padding-bottom:6px}.pMeter{display:none}.comboRead .pMeter{display:block;width:62px;height:2px;left:13px;bottom:2px;position:absolute;background:#30414d;border-radius:2px;overflow:hidden}.pMeter i{display:block;width:var(--chamber-level);height:100%;background:var(--chamber-ink)}
+.comboAbsScale{line-height:1.5;color:#a9bbca}.comboAbsScale b{font-weight:500;color:#d0dce5}
+@media(max-width:640px){.comboPressureLegend{align-items:flex-start;flex-direction:column;gap:9px}.comboAbsScale{font-size:11px}}

@@ -28,34 +28,13 @@ const sections=[
  {g:'tie',axis0:tj[0],axis1:tj[1],lo:.674,hi:1.187,piston:.925,r:.078,y:.02441,pair:2}
 ];
 
-const fullScale=55, equals=.01;
-const hues = {high:[[245,172,160],[178,32,50]],low:[[169,213,246],[31,89,187]],neutral:[[211,221,227],[104,121,136]]};
-const roleLabels={high:'较高',low:'较低',equal:'近等压',unpaired:'缺对侧',missing:'无数据'};
-const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-const lerp=(lo,hi,x)=>lo.map((v,i)=>v+(hi[i]-v)*x);
-const printRgb=(v)=>'rgb('+v.map(a=>Math.round(a)).join(', ')+')';
-const tintCss=tint=>printRgb(tint.map(x=>255*x));
-function mapPair(a,b){
- const numeric=[a,b].map(Number.isFinite);
- const roles=numeric.every(Boolean)?(Math.abs(a-b)<=equals?['equal','equal']:a>b?['high','low']:['low','high']):numeric.map(q=>q?'unpaired':'missing');
- return roles.map((role,i)=>{
-  const bar=[a,b][i], shade=numeric[i]?clamp(bar/fullScale,0,1):0;
-  const ends=hues[role]||hues.neutral;
-  const rgb=role==='missing'?[164,174,185]:lerp(ends[0],ends[1],shade);
-  const w=clamp((Math.abs(a-b)-equals)/1.2,0,1);
-  const tint=((role==='high'||role==='low')?lerp(lerp(...hues.neutral,shade),rgb,w*w*(3-2*w)):rgb).map(x=>x/255);
-  return {role,bar,shade,tint,css:tintCss(tint),label:roleLabels[role]};
- });
-}
+const fullScale=55, ink=window.PressureInk, clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const mapPair=(a,b)=>ink.pair(a,b,ink.bench);
 const pressureDisplay={
  max:fullScale,pair:mapPair,
- css:(t)=>tintCss(t), label:r=>roleLabels[r],
+ css:ink.css, label:r=>ink.labels[r],
  applyLegend(doc){
-  for(const role of ['high','low']){
-   const [light,dark]=hues[role].map(printRgb);
-   doc.documentElement.style.setProperty('--p-'+role+'-light',light);
-   doc.documentElement.style.setProperty('--p-'+role+'-dark',dark);
-  }
+  ink.applyLegend(doc);
   doc.querySelectorAll('[data-pmax]').forEach(e=>{e.textContent=fullScale+' bar';});
  },
  roles(p){return {high:p.role==='high',low:p.role==='low',neutral:!['high','low'].includes(p.role)};},
@@ -69,11 +48,13 @@ const pressureDisplay={
    for(let i=0;i<2;i++){
     const chip=el.ownerDocument.createElement('span'), dot=el.ownerDocument.createElement('i'), text=el.ownerDocument.createElement('b'), rank=el.ownerDocument.createElement('small');
     chip.className='pChip';dot.className='pDot';text.className='pChipValue';rank.className='pressureRole';
-    chip.append(dot,text,rank);el.append(chip);
+    const meter=el.ownerDocument.createElement('i');meter.className='pMeter';meter.setAttribute('aria-hidden','true');meter.append(el.ownerDocument.createElement('i'));
+    chip.append(dot,text,rank,meter);el.append(chip);
    }
   }
   states.forEach((p,i)=>{
    const chip=el.children[i];this.paint(chip,p);
+   chip.style.setProperty('--chamber-level',clamp(p.bar/fullScale,0,1)*100+'%');
    chip.querySelector('.pChipValue').textContent=names[i]+' '+(Number.isFinite(p.bar)?p.bar.toFixed(2)+' bar':'—');
   });
  }
@@ -84,10 +65,10 @@ function tieLengthDelta(a,b){const x=around(tj[0],axes[0],a*rad),y=around(tj[1],
 function cutawaySections(a,b){
  // REC pressure channels are paired as recorded, but no validated line-to-CAD chamber map exists.
  // Never assign a measured colour by piston travel or fill each physical end from column order.
- const st=pose(a,b), neutral=mapPair(null,null);
+ const st=pose(a,b), neutral=ink.entry('unmapped',null);
  return sections.map((q,i)=>{
   const shift=i<2?st.strokes[i]:(Math.hypot(...sub(tj[1],tj[0]))-Math.hypot(...sub(st.joints[3],st.joints[2])))*.5;
-  return {piece:q.g,lo:q.lo,divider:clamp(q.piston+shift,q.lo+.050,q.hi-.050),hi:q.hi,a:neutral[0],b:neutral[1],pressureMapped:false};
+  return {piece:q.g,lo:q.lo,divider:clamp(q.piston+shift,q.lo+.050,q.hi-.050),hi:q.hi,a:neutral,b:neutral,pressureMapped:false};
  });
 }
 function makeTube(q, x0,x1,r,cap=true) {
@@ -232,7 +213,7 @@ function create(canvas,option={}){
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,
  'attribute vec3 p,n; uniform vec3 right,up,eye,center,rigOffset; uniform vec2 sc,rot,pivot,shift,rigSpin,partRoll,partPivot; uniform float farD,shiftY; varying vec3 nor; void main(){vec2 xy=p.xy-partPivot; vec2 pxy=vec2(partRoll.x*xy.x-partRoll.y*xy.y,partRoll.y*xy.x+partRoll.x*xy.y)+partPivot;vec3 pp=vec3(pxy,p.z);vec2 nn0=vec2(partRoll.x*n.x-partRoll.y*n.y,partRoll.y*n.x+partRoll.x*n.y);vec3 nn=vec3(nn0,n.z);vec2 xz=pp.xz-pivot; vec2 xz2=vec2(rot.x*xz.x-rot.y*xz.y,rot.y*xz.x+rot.x*xz.y)+pivot+shift; vec2 world=vec2(rigSpin.x*xz2.x-rigSpin.y*xz2.y,rigSpin.y*xz2.x+rigSpin.x*xz2.y); vec3 q=vec3(world.x,pp.y+shiftY,world.y)+rigOffset-center; vec2 localN=vec2(rot.x*nn.x-rot.y*nn.z,rot.y*nn.x+rot.x*nn.z); nor=vec3(rigSpin.x*localN.x-rigSpin.y*localN.y,nn.y,rigSpin.y*localN.x+rigSpin.x*localN.y); gl_Position=vec4(dot(right,q)*sc.x,dot(up,q)*sc.y,-dot(eye,q)/farD,1.0);}'));
  gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,
- 'precision mediump float; uniform vec3 tint; uniform highp vec3 eye; uniform float plain,opacity,fluid; varying vec3 nor; void main(){float z=length(nor);vec3 n=normalize(nor+vec3(.0001));vec3 light=normalize(vec3(-.48,.81,.47));float sky=max(0.,dot(n,light));float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);float gloss=pow(max(dot(n,normalize(light+eye)),0.),24.);float shade=.46+.54*sky+.29*max(0.,dot(n,normalize(vec3(.65,.45,-.72))));vec3 c=tint*shade+(edge*.09+gloss*.11)*vec3(.76,.89,1.0);if(fluid>.5)c=tint*(.93+.07*sky);if(plain>.5||z<.01)c=tint;gl_FragColor=vec4(c,opacity);}'));
+ 'precision mediump float; uniform vec3 tint; uniform highp vec3 eye; uniform float plain,opacity,fluid; varying vec3 nor; void main(){float z=length(nor);vec3 n=normalize(nor+vec3(.0001));vec3 light=normalize(vec3(-.48,.81,.47));float sky=max(0.,dot(n,light));float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);float gloss=pow(max(dot(n,normalize(light+eye)),0.),24.);float shade=.46+.54*sky+.29*max(0.,dot(n,normalize(vec3(.65,.45,-.72))));vec3 c=tint*shade+(edge*.09+gloss*.11)*vec3(.76,.89,1.0);if(fluid>.5)c=tint;if(plain>.5||z<.01)c=tint;gl_FragColor=vec4(c,opacity);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);
  const attrib=['p','n'].map(x=>gl.getAttribLocation(prog,x)), u={}; for(const x of ['right','up','eye','center','sc','rot','pivot','shift','farD','tint','plain','opacity','fluid','shiftY','rigOffset','rigSpin','partRoll','partPivot'])u[x]=gl.getUniformLocation(prog,x);

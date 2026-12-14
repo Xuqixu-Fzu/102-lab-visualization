@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=bench3"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=pressure5"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -23,8 +23,8 @@
 <div class="panel signals"><div class="overline">02 / 记录读数</div><h2>样本 <span id="sample">1</span></h2><div class="signalGrid">
 <div class="signal"><span>左轮 · Alpha</span><strong id="alpha">—</strong><small>°</small></div><div class="signal"><span>右轮 · Beta</span><strong id="beta">—</strong><small>°</small></div>
 </div>
-<div class="pressureRegion"><div><h3>油路压力</h3><p>每对压力同屏：红为较高、蓝为较低。点击只切换趋势线。</p></div><div class="pressGrid" id="pressGrid"></div>
-<div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale" title="同组较高：颜色随压力加深"></i><i class="lowScale" title="同组较低：颜色随压力加深"></i></div><span data-pmax>55 bar</span></div><p class="accessOnly">每对单独比较；超过色阶上限只封顶颜色，读数保留。</p></div>
+<div class="pressureRegion"><div><h3>油路压力</h3><p>同组压力以琥珀铜表示较高，蓝青表示较低；点击只切换趋势线。</p></div><div class="pressGrid" id="pressGrid"></div>
+<div class="scale pairScale" aria-label="示意压差渐变，琥珀铜较高，蓝青较低"><span>压差小</span><div><i class="highScale" title="压差从小到大，同组较高渐显为琥珀铜"></i><i class="lowScale" title="压差从小到大，同组较低渐显为蓝青"></i></div><span>压差较大</span></div><p class="accessOnly">每对单独比较。实际压力看原始数字；色彩不代表绝对压力。</p></div>
 <div class="tieBadge"><div><h3>横拉杆长度变化</h3><p>几何估算 · 非实测 · 相对中位</p></div><div><strong id="tieCurrent">—</strong> mm <span id="tiePeakLabel"></span><button id="tiePeak" type="button">最大伸长</button></div></div><div class="rpm"><div><span>记录转速</span><small>Model Root/ns</small></div><div><strong id="speedReading">—</strong> rpm</div></div>
 </div></section>
 <section class="panel timeline">
@@ -53,7 +53,7 @@
 <div class="pressureRegion"><h3>中缸双腔压力</h3><p>合成示意。高低每对单独比较；趋势线颜色只识别测点。</p><div class="pressGrid">
 <div class="signal chamberCard" id="suspA"><span>示意 A 腔</span><strong id="suspPA">—</strong><small>bar</small><em id="suspRoleA">—</em></div>
 <div class="signal chamberCard" id="suspB"><span>示意 B 腔</span><strong id="suspPB">—</strong><small>bar</small><em id="suspRoleB">—</em></div></div>
-<div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale" title="同组较高：颜色随压力加深"></i><i class="lowScale" title="同组较低：颜色随压力加深"></i></div><span data-pmax>55 bar</span></div>
+<div class="scale pairScale" aria-label="示意压差渐变，琥珀铜较高，蓝青较低"><span>压差小</span><div><i class="highScale" title="压差从小到大，同组较高渐显为琥珀铜"></i><i class="lowScale" title="压差从小到大，同组较低渐显为蓝青"></i></div><span>压差较大</span></div>
 </div>
 <div class="suspBoundary"><div class="pLabeled"><span>路况缸示意压力</span><div class="pChipGroup" id="suspRoadP"></div></div><b>演示数据 · 非实测</b><span>双腔压力、位移同步生成，用来验证模型显示；不用于评估台架出力、动态特性或允许行程。</span></div></div>
 <div id="suspFiveReads" hidden>
@@ -62,7 +62,7 @@
   <div class="pLabeled"><span>悬架缸</span><div class="pChipGroup" id="suspLeftMidP"></div></div><div class="pLabeled"><span>路况缸</span><div class="pChipGroup" id="suspLeftRoadP"></div></div></article>
  <article class="branchCard"><div class="branchHead"><h3>右路</h3><span>合成输入</span></div><div class="benchStatus"><div><span>路况缸位移</span><strong id="suspRightRoad">—</strong> mm</div><div><span>悬架缸相对行程</span><strong id="suspRightMid">—</strong> mm</div></div>
   <div class="pLabeled"><span>悬架缸</span><div class="pChipGroup" id="suspRightMidP"></div></div><div class="pLabeled"><span>路况缸</span><div class="pChipGroup" id="suspRightRoadP"></div></div></article>
- <div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale"></i><i class="lowScale"></i></div><span data-pmax>55 bar</span></div>
+ <div class="scale pairScale" aria-label="示意压差渐变，琥珀铜较高，蓝青较低"><span>压差小</span><div><i class="highScale"></i><i class="lowScale"></i></div><span>压差较大</span></div>
  <div class="suspBoundary"><b>演示数据 · 非实测</b><span>每缸双腔单独比较。橙环随滑套移动；固定刻线表示 ±20 mm 演示范围，不是实物限位、控制参数或允许行程。</span></div>
 </div>
 </div></section>
@@ -96,7 +96,7 @@
    <span class="suspMarker" data-part="leftRoad" data-side="left" hidden>左路况缸</span>
    <span class="suspMarker" data-part="rightRoad" data-side="right" hidden>右路况缸</span>
   </div>
-  <div class="rigPills"><span id="comboTagSteer" title="压力测点未标定到 CAD 腔位，转向剖面用灰色">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
+  <div class="rigPills"><span id="comboTagSteer" title="压力测点未标定到 CAD 腔位，转向剖面为钢灰色，不表示压差小">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
  <div class="overviewControls">
@@ -110,7 +110,7 @@
  <summary><b>读数与压力</b><span id="comboReadSummary">转角、悬架行程与双腔压力</span></summary>
  <div class="comboReadings overviewReadings">
   <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
-   <p class="overviewNeutral">测点未标定到物理腔位；原始压力只在下方比较，三维腔体为灰色。</p>
+   <p class="overviewNeutral">腔位未标定。转向缸剖面为钢灰，不表示压差小；下方仍按原记录比较测点。</p>
    <div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div>
   </section>
   <section class="comboRead" aria-label="悬架合成演示读数"><div class="overviewReadHead"><b id="comboRigReadTitle">悬架 · 三缸演示</b><span>非实测</span></div>
@@ -126,8 +126,8 @@
    </div>
   </section>
  </div>
- <div class="comboPressureLegend"><div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale"></i><i class="lowScale"></i></div><span data-pmax>55 bar</span></div><span>同组高压红、低压蓝，近等压灰。</span></div>
- <p class="overviewBoundary">台架下端为无杆腔、上端为有杆腔；两色之间的金属分界由原 CAD 杆端投影估算。压力为合成演示，不表示实际载荷或推力。转向与悬架只共享浏览时间。</p>
+ <div class="comboPressureLegend"><div class="pressureTones" aria-label="同组压力：蓝青较低，蓝灰压差小，琥珀铜较高"><i class="inkRamp"></i><div class="pressureToneKeys"><span>同组较低</span><span>压差小</span><span>同组较高</span></div></div><div class="comboAbsScale"><b>绝对压力</b>：小条固定 0–<span data-pmax>55 bar</span>，原始读数不封顶。</div></div>
+ <p class="overviewBoundary">两腔压差 ≤0.5 bar 显示蓝灰；琥珀铜不表示超限。台架下端为无杆腔、上端为有杆腔；两色之间的金属分界由原 CAD 杆端投影估算。压力为合成演示，不表示实际载荷或推力。转向与悬架只共享浏览时间。</p>
 </details>
 </main>
 <main id="cornerPage">
@@ -148,7 +148,7 @@
    if(d?.type==='studio:height'&&Number.isFinite(d.height)&&d.height>200&&d.height<6000)frame.style.setProperty('--fit',Math.round(d.height)+'px');
  });
  frame.addEventListener('load',()=>{if(frame.getAttribute('src')){frame.classList.add('shown');$('cornerLoad').hidden=true}});
- if(on)frame.src='corner.html?embed=1&v=corner4';
+ if(on)frame.src='corner.html?embed=1&v=pressure5';
  const full=$('screenBtn');
  if(!document.fullscreenEnabled)full.hidden=true;
  full.onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{full.hidden=true}};
@@ -183,6 +183,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/renderer.js?v=bench3"></script><script src="app/suspension.js?v=corner4"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=pressure5"></script><script src="app/renderer.js?v=pressure5"></script><script src="app/suspension.js?v=pressure5"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>
