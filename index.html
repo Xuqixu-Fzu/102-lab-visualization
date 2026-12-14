@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>102 实验室 · 转向原型</title><link rel="stylesheet" href="styles/ui.css"></head>
+<body>
+<header class="pageHead"><div><div class="overline">102 实验室 / 数据驱动可视化</div><h1 id="pageTitle">转向台架联动验证</h1><p id="pageSubtitle">用同一份记录驱动车轮姿态、压力曲线和数值读数。</p></div><div class="mode" id="steerMode"><b id="badgeText">● 历史回放</b><span id="badgeDetail">未连接现场 ControlDesk</span><label class="dataChoice" for="sourceSelect"><span>回放工况</span><select id="sourceSelect" aria-label="回放工况"><option value="ack">阿克曼 FST · REC613</option><option value="crab">蟹行 FST · REC611</option></select></label></div><div class="mode" id="combinedMode" hidden><b>● 同屏回放</b><span>转向记录 + 悬架演示</span></div><div class="mode" id="cornerMode" hidden><b>● 车辆角单元</b><span>独立演示场景</span></div><div class="mode" id="demoMode" hidden><b>● 演示数据</b><span>未接台架 · 非实测</span></div></header>
+<nav class="labTabs" aria-label="台架切换"><button id="tabCombined" type="button" aria-pressed="false">同屏总览</button><button id="tabSteering" type="button" aria-pressed="true">转向</button><button id="tabSuspension" type="button" aria-pressed="false">悬架</button><button id="tabCorner" type="button" aria-pressed="false">车辆角单元</button></nav>
+<main id="steeringPage">
+<section class="workspace">
+<div class="model panel"><div class="toolbar"><div><div class="overline">01 / 机构视图</div><h2 id="modelTitle">转向总成</h2></div><div class="seg"><button id="oblique" type="button">斜视</button><button id="top" type="button">俯视</button><button id="cutaway" type="button">缸腔特写</button><button id="lab" type="button">原页转向</button><button id="susp" type="button">原页悬架</button></div></div>
+<div class="scene"><canvas id="three" aria-label="可旋转的真实转向 CAD 模型"></canvas><div id="modelError" role="alert" hidden></div><div class="scenePill" id="sceneLabel">SolidWorks STL · 轮端由记录转角驱动</div></div>
+<div class="sceneFoot"><span>拖动转动视角 · 滚轮缩放</span><span id="modelNote">缸壁透明，腔体为示意；暂未标定压力通道与实物腔位对应。</span></div></div>
+<div class="panel signals"><div class="overline">02 / 记录读数</div><h2>样本 <span id="sample">1</span></h2><div class="signalGrid">
+<div class="signal"><span>左轮 · Alpha</span><strong id="alpha">—</strong><small>°</small></div><div class="signal"><span>右轮 · Beta</span><strong id="beta">—</strong><small>°</small></div>
+</div>
+<div class="pressureRegion"><div><h3>油路压力</h3><p>每对压力同屏：红为较高、蓝为较低。点击只切换趋势线。</p></div><div class="pressGrid" id="pressGrid"></div>
+<div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale" title="同组较高：颜色随压力加深"></i><i class="lowScale" title="同组较低：颜色随压力加深"></i></div><span data-pmax>55 bar</span></div><p class="accessOnly">每对单独比较；超过色阶上限只封顶颜色，读数保留。</p></div>
+<div class="tieBadge"><div><h3>横拉杆长度变化</h3><p>几何估算 · 非实测 · 相对中位</p></div><div><strong id="tieCurrent">—</strong> mm <span id="tiePeakLabel"></span><button id="tiePeak" type="button">最大伸长</button></div></div><div class="rpm"><div><span>记录转速</span><small>Model Root/ns</small></div><div><strong id="speedReading">—</strong> rpm</div></div>
+</div></section>
+<section class="panel timeline">
+<div class="toolbar"><div><div class="overline">03 / 同步回放</div><h2 id="seriesTitle">转角与压力趋势</h2></div><div class="clock"><b id="timeValue">0.000000</b><span id="clockTag"> s · REC 原始时间</span></div></div>
+<canvas id="chart" aria-label="左右轮转角和压力原始时间曲线"></canvas>
+<div class="sliderRow"><input id="seek" type="range" min="0" max="100" value="0" aria-label="拖动 REC 时间轴"></div>
+<div class="controls"><button id="play" class="primary" type="button">▶ 播放</button><button id="restart" type="button">归零</button><button id="onset" type="button">启动点</button><button id="prev" type="button" aria-label="上一采样点">−1 点</button><button id="next" type="button" aria-label="下一采样点">+1 点</button><label class="rate">倍速 <select id="rate" aria-label="回放速度"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select></label><span id="records"></span></div>
+</section>
+<details id="liveDrawer" class="panel bridge"><summary>本机只读接入 · 测试</summary><form id="liveForm"><label for="liveUrl">本机 WebSocket</label><input id="liveUrl" inputmode="url" autocomplete="off" placeholder="ws://127.0.0.1:端口/路径" required><button type="submit">开始接收</button><button type="button" id="toReplay" disabled>断开并返回回放</button><div id="liveNote" role="status">未连接；仅接受本机桥接，不向台架发送命令。</div></form></details>
+<footer><div><b>数据口径</b> <span id="footerRecord">REC613 · 图 7 阿克曼 FST。</span>原始时间未平移，未改写采样。两腔按同一时刻、同一压力对比较颜色；显示腔位尚未实物标定。</div><div><b>范围</b> 当前只做转向回放与姿态验证。不连接、不运行台架，不显示未实测的悬架行程。</div></footer>
+<noscript>此页需要浏览器启用 JavaScript。</noscript>
+</main>
+<main id="suspensionPage" hidden>
+<section class="workspace">
+<div class="model panel"><div class="toolbar"><div><div class="overline">01 / 悬架台架</div><h2>定载 · 补偿 · 路况输入</h2></div><div class="seg"><button id="suspOverall" type="button">台架全景</button><button id="suspDetail" type="button">三缸特写</button></div></div>
+<div class="scene suspScene"><canvas id="suspCanvas" aria-label="真实悬架 CAD 的单缸伸缩展示"></canvas><div id="suspError" role="status" hidden></div><div class="scenePill" id="suspPill">102 原页装配 · 三缸关系示意</div><div class="benchRoles"><span>上 · 负载缸 <b>定载定中</b></span><span>中 · 悬架缸 <b>反向补偿</b></span><span>下 · 路况缸 <b>正弦输入</b></span></div></div>
+<div class="sceneFoot"><span>拖动改变视角 · 滚轮缩放</span><span id="suspModelNote">正弦路况为输入；上缸保持中位，中缸反向补偿。</span></div></div>
+<div class="panel signals"><div class="overline">02 / 演示读数</div><h2 id="suspAxisTitle">悬架缸</h2><div class="signal suspStroke"><span>底部路况缸位移 · 相对中位</span><strong id="suspStroke">—</strong><small>mm</small></div><div class="seg suspControls"><button id="suspPlay" type="button" class="primary">▶ 播放</button><button id="suspReset" type="button">归零</button><button id="suspPeak" type="button">正峰</button><button id="suspTrough" type="button">负峰</button></div><div class="benchStatus"><div><span>悬架缸相对行程</span><strong id="suspMid">—</strong> mm</div><div><span>上端偏离中位</span><strong id="suspUpper">0.00</strong> mm</div></div><div id="topLoadState" class="topLoadState">上部负载缸保持中位 · 恒定负载示意，不设额定值</div>
+<div class="pressureRegion"><h3>中缸双腔压力</h3><p>合成示意。高低每对单独比较；趋势线颜色只识别测点。</p><div class="pressGrid">
+<div class="signal chamberCard" id="suspA"><span>示意 A 腔</span><strong id="suspPA">—</strong><small>bar</small><em id="suspRoleA">—</em></div>
+<div class="signal chamberCard" id="suspB"><span>示意 B 腔</span><strong id="suspPB">—</strong><small>bar</small><em id="suspRoleB">—</em></div></div>
+<div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale" title="同组较高：颜色随压力加深"></i><i class="lowScale" title="同组较低：颜色随压力加深"></i></div><span data-pmax>55 bar</span></div>
+</div>
+<div class="suspBoundary"><div class="pLabeled"><span>路况缸示意压力</span><div class="pChipGroup" id="suspRoadP"></div></div><b>演示数据 · 非实测</b><span>双腔压力、位移同步生成，用来验证模型显示；不用于评估台架出力、动态特性或允许行程。</span></div>
+</div></section>
+<section class="panel timeline">
+<div class="toolbar"><div><div class="overline">03 / 同步演示</div><h2>路况输入、悬架补偿与负载中位</h2></div><div class="clock"><b id="suspTime">0.000</b><span> s · 演示时间</span></div></div>
+<canvas id="suspChart" aria-label="演示位移与 A/B 双腔压力趋势"></canvas>
+<div class="sliderRow"><input id="suspSeek" type="range" min="0" max="1200" value="0" aria-label="悬架演示时间轴"></div>
+<div class="controls"><label class="rate">倍速 <select id="suspRate" aria-label="悬架回放速度"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select></label><span id="suspRecords"></span></div>
+</section>
+<footer><div><b>几何来源</b> 102 布局平台内嵌的 STEP 派生悬架装配几何。活动部件按 CAD 分件识别。</div><div><b>验证范围</b> 当前是离线可视化，不接台架、不采集现场数据，显示行程不代表允许行程。</div></footer>
+</main>
+
+<main id="combinedPage" hidden>
+<section class="panel combinedPanel">
+<div class="toolbar"><div><div class="overline">01 / 共用三维视窗</div><h2>转向与悬架同屏</h2></div><div class="seg"><button id="comboIso" type="button" aria-pressed="true">复位视角</button><button id="comboFront" type="button" aria-pressed="false">正视</button></div></div>
+<div class="scene combinedScene"><canvas id="comboCanvas" aria-label="单一三维视窗，同时显示转向和悬架台架"></canvas><div id="comboError" role="status" hidden></div>
+<div class="rigPills"><span id="comboTagSteer">转向 · REC 原始记录</span><span id="comboTagSusp">悬架 · 三缸关系演示</span></div></div>
+<div class="toolbar comboFoot"><span>同一浏览时钟驱动两套 CAD，可拖动视角、滚轮缩放。</span><span>同尺度对齐虚拟地面，不是实物布置或耦合试验。</span></div></section>
+<section class="panel comboControls">
+<div class="toolbar"><div><div class="overline">02 / 共用回放</div><h2>一条时间轴控制两台架</h2></div><div class="clock"><b id="comboTime">0.000</b><span> s · 浏览时间</span></div></div>
+<div class="controls"><button id="comboPlay" class="primary" type="button">▶ 同步播放</button><button id="comboReset" type="button">归零</button><button id="comboFocus" type="button">联动示例</button><label class="dataChoice">转向记录 <select id="comboRecord"><option value="ack">阿克曼 FST · REC613</option><option value="crab">蟹行 FST · REC611</option></select></label><label class="rate">倍速 <select id="comboSpeed"><option>0.5</option><option selected>1</option><option>2</option></select></label></div>
+<div class="sliderRow"><input type="range" id="comboSeek" aria-label="两台架共用时间浏览" min="0" max="1200" value="0"></div>
+<div class="comboReadings">
+<div class="comboRead"><div class="overline">转向 / 原始记录</div><strong id="comboAlpha">—</strong>° 左轮　<strong id="comboBeta">—</strong>° 右轮<div><span id="comboSrc">—</span></div><div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div></div>
+<div class="comboRead"><div class="overline">悬架 / 演示数据，非实测</div><strong id="comboMM">—</strong> mm 路况输入<div><span id="comboRigState">—</span></div><div class="pLabeled"><span>中缸</span><div class="pChipGroup" id="comboDemoPressure"></div></div><div class="pLabeled"><span>路况缸</span><div class="pChipGroup" id="comboRoadPressure"></div></div></div>
+</div>
+</section>
+<div class="comboPressureLegend"><div class="scale pairScale" aria-label="固定压力色阶，较高红色，较低蓝色"><span>0 bar</span><div><i class="highScale" title="同组较高：颜色随压力加深"></i><i class="lowScale" title="同组较低：颜色随压力加深"></i></div><span data-pmax>55 bar</span></div><span>同组较高为红、较低为蓝；颜色随压力加深。</span></div><footer><div><b>时钟规则</b> 浏览 0 s 对应所选转向记录的原始命令启动点，悬架从演示 0 s 同时起算。对齐只用于展示，保留转向源时间。</div><div><b>场景边界</b> 转向为试验记录回放；悬架演示正弦路况、中缸补偿、上缸保持中位，不由转向数据驱动。两者没有机械或液压耦合计算。</div></footer>
+</main>
+<main id="cornerPage" hidden><section class="panel cornerMount"><iframe id="cornerFrame" title="车辆角单元模型" loading="lazy"></iframe></section></main>
+<script src="assets/geometry/geometry.js"></script><script src="data/replays/replay.js"></script><script src="data/replays/replay-ack.js"></script><script src="app/renderer.js"></script><script src="app/live.js"></script><script src="app/app.js"></script><script src="app/suspension.js"></script><script src="app/combined.js"></script>
+</body></html>
