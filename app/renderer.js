@@ -93,9 +93,17 @@ function makeTube(q, x0,x1,r,cap=true) {
  return new Float32Array(out);
 }
 
+// Exterior rails are an instrument layer. They are not the two physical chambers or a hydraulic schematic.
+function probeRibbon(q,lo,hi,r,theta,half){
+ const u=nrm(sub(q.axis1,q.axis0)),k=[-u[1],u[0]],N=14,out=[];
+ const point=(d,t)=>[q.axis0[0]+u[0]*d+k[0]*r*Math.cos(t),q.y+r*Math.sin(t),q.axis0[1]+u[1]*d+k[1]*r*Math.cos(t)];
+ const normal=t=>[k[0]*Math.cos(t),Math.sin(t),k[1]*Math.cos(t)];
+ for(let j=0;j<N;j++){const a=theta-half+2*half*j/N,b=theta-half+2*half*(j+1)/N,n=normal(a),m=normal(b),p=point(lo,a),p2=point(lo,b),s=point(hi,a),t=point(hi,b);out.push(...p,...n,...p2,...m,...t,...m,...p,...n,...t,...m,...s,...n);}
+ return new Float32Array(out);
+}
 const palette={tire:[.113,.135,.155],hub:[.67,.71,.72],steel:[.64,.69,.71],rod:[.60,.68,.72],pressure:[.30,.44,.51],base:[.78,.75,.69],grid:[.23,.32,.37]};
-// Recentered from LABSPACE initialObjects, retaining the published relative position and 90° heading relation.
-const hall=Object.freeze({steer:[1.515,0,-.5725],susp:[-1.515,0,.5725],steerYaw:Math.PI/2,suspYaw:0});
+// Original 90° heading relation with additional side clearance along the steering-axle direction.
+const hall=Object.freeze({steer:[1.515,0,-.5725],susp:[-2.080,0,-3.430],steerYaw:Math.PI/2,suspYaw:0});
 const stops=[[.26,.55,.79],[.33,.75,.64],[.90,.66,.35],[.92,.38,.20]];
 function heat(z){const t=Math.max(0,Math.min(2.999999,z*3)),i=Math.floor(t);return stops[i].map((v,j)=>v+(stops[i+1][j]-v)*(t-i));}
 function decode(b64){const s=atob(b64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer;}
@@ -230,7 +238,7 @@ function create(canvas,option={}){
  let supportMeshes=[],supportBounds=null;
  let suspGrounding=0;
  let suspConfig=null,suspBounds=null,suspDividers={},suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
- let combinedPreset='isometric';
+ let combinedPreset='isometric',lastProbe=[];
  let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null]], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
@@ -238,9 +246,9 @@ function create(canvas,option={}){
  for(let i=-5;i<=5;i++){const k=i/4;gridWide.push(-4,-.003,k,0,0,0,3.75,-.003,k,0,0,0);}
  const floor=upload({g:'fixed',c:'grid',vertices:new Float32Array(gridWide)});
  const gridFocus=[];for(let i=-7;i<=7;i++){const p=i*.20;gridFocus.push(p,-.003,-.95,0,0,0,p,-.003,.95,0,0,0);if(Math.abs(i)<=5)gridFocus.push(-1.40,-.003,p,0,0,0,1.40,-.003,p,0,0,0);}
- const stageCorners=[[-3.30,-.012,-2.43],[3.31,-.012,-2.43],[3.31,-.012,2.57],[-3.30,-.012,2.57]];
+ const stageCorners=[[-3.77,-.012,-4.57],[3.39,-.012,-4.57],[3.39,-.012,1.42],[-3.77,-.012,1.42]];
  const stage=upload({g:'fixed',c:'grid',vertices:new Float32Array([0,3,2,0,2,1].flatMap(i=>[...stageCorners[i],0,1,0]))});
- const tiles=[];for(let i=-6;i<=6;i++){const x=i*.5;tiles.push(x,-.008,-2.43,0,0,0,x,-.008,2.57,0,0,0)}for(let i=-4;i<=5;i++){const z=i*.5;tiles.push(-3.30,-.008,z,0,0,0,3.31,-.008,z,0,0,0)}
+ const tiles=[];for(let i=-7;i<=6;i++){const x=i*.5;tiles.push(x,-.008,-4.57,0,0,0,x,-.008,1.42,0,0,0)}for(let i=-9;i<=2;i++){const z=i*.5;tiles.push(-3.77,-.008,z,0,0,0,3.39,-.008,z,0,0,0)}
  const lane=upload({g:'fixed',c:'grid',vertices:new Float32Array(tiles)});
  const focusFloor=upload({g:'fixed',c:'grid',vertices:new Float32Array(gridFocus)});
  const cutBuffer={g:'fixed',c:'steel',buf:gl.createBuffer(),len:0};
@@ -285,6 +293,7 @@ function create(canvas,option={}){
    }
   };
   function markSteering(open){
+   const note=option.steerRailNote;if(note)note.hidden=!open;
    if(!option.steerLabels)return;
    const right=Math.max(...corners(steerBox,wSteer).map(p=>projectWorld(plus(p,center))[0]));
    let headY=null;
@@ -365,7 +374,7 @@ function create(canvas,option={}){
   if(active===suspensionStatic){renderSuspensionScene();return;}
   if(active!=='dynamic'&&!both){which.forEach(m=>one(m));return;}
   if(both){
-   if(focus){markSteering(false);option.combinedLabels?.forEach(label=>label.hidden=true);rigOffset=suspLayout;rotRig=[1,0];one(focusFloor,true,[.19,.25,.29]);renderSuspensionScene();return;}
+   if(focus){lastProbe=[];markSteering(false);option.combinedLabels?.forEach(label=>label.hidden=true);rigOffset=suspLayout;rotRig=[1,0];one(focusFloor,true,[.19,.25,.29]);renderSuspensionScene();return;}
    one(stage,false,[.24,.255,.265]);one(lane,true,[.35,.37,.38]);
    rigOffset=steerLayout;rotRig=rotSteer;rigFlip=-1;
    supportMeshes.forEach(m=>one(m));
@@ -384,7 +393,21 @@ function create(canvas,option={}){
   gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   casing.forEach(m=>one(m,false,[.63,.77,.84],.10));
   gl.disable(gl.BLEND);gl.depthMask(true);
-  if(both){rigOffset=suspLayout;rotRig=[1,0];rigFlip=1;renderSuspensionScene();rigCaptions();markSteering(true);}
+  if(both){
+   lastProbe=[];
+   const lookLocal=[rotRig[0]*e[0]+rotRig[1]*e[2],rigFlip*(-rotRig[1]*e[0]+rotRig[0]*e[2])];
+   for(const q of sections){
+    const nrmDir=nrm(sub(q.axis1,q.axis0)), radial=[-nrmDir[1],nrmDir[0]],localView=rot(lookLocal,-ps[q.g].a),face=Math.atan2(e[1],localView[0]*radial[0]+localView[1]*radial[1]);
+    const inputs=q.pair===0?['sp1','sp2']:['sph1','sph2'],values=mapPair(p[q.pair],p[q.pair+1]);
+    for(let i=0;i<2;i++){
+     const r=q.r+(q.pair===0?.015:.023),lo=q.lo+.014,hi=q.hi-.014,data=probeRibbon(q,lo,hi,r,face+(i?1:-1)*.51,.38);
+     gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer.buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+     cutBuffer.g=q.g;cutBuffer.len=data.length/6;one(cutBuffer,false,values[i].tint,1,0,true);
+     lastProbe.push({piece:q.g,channel:inputs[i],bar:values[i].bar,role:values[i].role,css:values[i].css,mode:'external-probe-rail',segments:data.length/18});
+    }
+   }
+   rigOffset=suspLayout;rotRig=[1,0];rigFlip=1;renderSuspensionScene();rigCaptions();markSteering(true);
+  }
  }
  function view(v){active='dynamic';center=[0,0,0];span=3.87;zoom=1;yaw=v==='top'?Math.PI:2.15;pitch=v==='top'?1.567:.69;if(v==='cutaway'){center=[0,.018,-.243];span=1.70;yaw=2.63;pitch=.78;}draw(...args);}
  function staticView(kind,list,bounds){if(!staticMeshes[kind])staticMeshes[kind]=list.map(upload);active=kind;const lo=bounds&&bounds.min,hi=bounds&&bounds.max;center=lo&&hi?mult(plus(lo,hi),.5):[0,.7,0];span=lo&&hi?Math.max(...sub(hi,lo))*1.68:4;zoom=1;yaw=2.15;pitch=.61;draw(...args);}
@@ -423,14 +446,14 @@ function create(canvas,option={}){
   if(!suspConfig)return;
   active=combinedScene;combinedPreset=mode;zoom=1;
   if(mode==='suspension'){center=plus(mult(plus(suspBounds.min,suspBounds.max),.5),[hall.susp[0],suspGrounding,hall.susp[2]]);span=4.5;yaw=.06;pitch=.12;}
-  else{center=[0,1.26,0];span=7.9;yaw=mode==='front'?-.36:-.43;pitch=mode==='front'?.14:.405;}
+  else{center=[0,1.26,0];span=7.9;yaw=mode==='front'?-1.47:-.725;pitch=mode==='front'?.23:.42;}
   draw(...args);
  }
  function drawCombined(alpha,beta,pressures,demo){
   suspFrame=demo;if(active===combinedScene)draw(alpha,beta,pressures);
  }
 
- return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,hall,supportParts:supportMeshes.length,supportBounds}),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
+ return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
 window.CADRenderer={create,decode,pose,heat,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);

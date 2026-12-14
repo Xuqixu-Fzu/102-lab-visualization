@@ -85,7 +85,7 @@ async function enter(focus){
    const script=document.createElement('script');script.src='assets/geometry/suspension-animation.js';script.onload=r;script.onerror=()=>j(Error('悬架几何文件不可用'));document.head.append(script);
   });
   const loaded=await Promise.all([window.loadSuspensionAnimation(),window.loadSteeringSupport?.()??null]);parts=loaded[0];
-  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboSpLabel'),$('comboSphLabel')],steerLeaders:[$('spLeader'),$('sphLeader')]});
+  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboSpLabel'),$('comboSphLabel')],steerLeaders:[$('spLeader'),$('sphLeader')],steerRailNote:$('steerRailNote')});
   renderer.mountCombined(parts,demo.config,preset,last,loaded[1]);
   el.hidden=true;trace(index,false);
  })().catch(e=>{renderer=null;parts=null;el.textContent='CAD 未加载；读数仍可回放。 '+e.message;console.error(e);}).finally(()=>{loader=null;});
@@ -110,7 +110,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.combinedController={enter,pause,chooseRig,viewTo};
 window.combinedInspect=()=>({ready:Boolean(renderer&&parts),index,playing,preset,rig,sourceParts:parts?.parts,turnTriangles:renderer?.triangleCount,last,
  movement:last?CADRenderer.suspensionPose(last.suspension):null,
- pressureSections:renderer?.sections(),
+ pressureSections:renderer?.sections(),steeringProbes:renderer?.steeringProbes(),
  steeringCutaway:last?CADRenderer.cutawaySections(last.steering.alpha,last.steering.beta):null,
  cameraCount:1,camera:renderer?.combinedViewInfo(),canvasCount:document.querySelectorAll('#combinedPage .scene canvas').length});
 applyRig();
