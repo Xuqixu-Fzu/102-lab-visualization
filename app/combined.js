@@ -15,6 +15,7 @@ function selectFrame(t){
  return {case:record,source:meta.record,sourceRow:lo+1,time:steering[i],target,alpha:steering[i+1],beta:steering[i+2],pressures:Array.from(steering.slice(i+3,i+7))};
 }
 const mm=(n,d=2)=>n.toFixed(d)+' mm';
+const phase=v=>Math.abs(v)<.5?'近零速':v>0?'伸出':'缩回';
 function pause(){playing=false;$('comboPlay').setAttribute('aria-label','播放');$('comboPlay').title='播放';$('comboPlay').setAttribute('aria-pressed','false');}
 function trace(i,draw=true){
  if(!steering)choose(record);
@@ -33,13 +34,13 @@ function trace(i,draw=true){
  if(five){
   $('comboUpper').textContent=suspended.loadMm.toFixed(2);
   for(const [s,label] of [['left','Left'],['right','Right']]){
-   const b=suspended[s];$('combo'+label+'Travel').textContent='路况 '+mm(b.roadMm)+' · 悬架 '+mm(b.midRelMm);
+   const b=suspended[s];$('combo'+label+'Travel').textContent='路况 '+phase(b.roadVelocity)+' '+mm(b.roadMm)+' · 悬架 '+phase(b.midVelocity)+' '+mm(b.midRelMm);
   }
  }else{
   $('comboMM').textContent=suspended.roadMm.toFixed(2);
-  $('comboRigState').textContent='悬架缸 '+mm(suspended.midRelMm)+' · 上端 '+mm(suspended.loadMm);
+  $('comboRigState').textContent=phase(suspended.roadVelocity)+' · 悬架缸 '+phase(suspended.midVelocity)+' '+mm(suspended.midRelMm)+' · 负载缸中位';
  }
- // Numeric pressure history and chamber colors share the original pairs.
+ // Measured colours apply to REC chips, not to uncalibrated CAD chambers.
  // Mount card values only when the panel is visible, but also fill its initial/seek values.
  if($('comboReadDrawer').open||!playing){
   const p=CADRenderer.pressureDisplay;
@@ -47,11 +48,11 @@ function trace(i,draw=true){
   p.chips($('comboTiePressure'),['sph1','sph2'],f.pressures.slice(2,4));
   if(five)for(const [s,label] of [['left','Left'],['right','Right']]){
    const b=suspended[s];
-   p.chips($('combo'+label+'MidP'),['A','B'],[b.pA,b.pB]);
-   p.chips($('combo'+label+'RoadP'),['A','B'],[b.roadPA,b.roadPB]);
+   p.chips($('combo'+label+'MidP'),['无杆','有杆'],[b.pA,b.pB]);
+   p.chips($('combo'+label+'RoadP'),['无杆','有杆'],[b.roadPA,b.roadPB]);
   }else{
-   p.chips($('comboDemoPressure'),['A','B'],[suspended.pA,suspended.pB]);
-   p.chips($('comboRoadPressure'),['A','B'],[suspended.roadPA,suspended.roadPB]);
+   p.chips($('comboDemoPressure'),['无杆','有杆'],[suspended.pA,suspended.pB]);
+   p.chips($('comboRoadPressure'),['无杆','有杆'],[suspended.roadPA,suspended.roadPB]);
   }
  }
  if(draw&&renderer&&parts)renderer.drawCombined(f.alpha,f.beta,f.pressures,suspended);
@@ -103,6 +104,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.combinedController={enter,pause,chooseRig,viewTo};
 window.combinedInspect=()=>({ready:Boolean(renderer&&parts),index,playing,preset,rig,sourceParts:parts?.parts,turnTriangles:renderer?.triangleCount,last,
  movement:last?CADRenderer.suspensionPose(last.suspension):null,
+ steeringCutaway:last?CADRenderer.cutawaySections(last.steering.alpha,last.steering.beta):null,
  cameraCount:1,camera:renderer?.combinedViewInfo(),canvasCount:document.querySelectorAll('#combinedPage .scene canvas').length});
 applyRig();
 })();

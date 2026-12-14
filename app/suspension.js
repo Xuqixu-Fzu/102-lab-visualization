@@ -3,16 +3,27 @@
 const $=id=>document.getElementById(id), dt=.01,end=12,n=Math.round(end/dt)+1;
 const PD=CADRenderer.pressureDisplay, P=[0,PD.max], S=[-30,30];
 const cfg={road:{x:.034192653,z:0,lo:.353,hi:.879,divider:.613,radius:.074},mid:{x:.034192653,z:0,lo:1.152,hi:1.629,divider:1.371,radius:.067}};
+const drive=(v,base,swing,speed)=>window.DemoPressure.pair(v,base,swing,speed);
+const omega=2*Math.PI/4;
 const threeData=Array.from({length:n},(_,i)=>{
- const t=i*dt,u=2*Math.PI*t/4,s=Math.sin(u),c=Math.cos(u),roadMm=Math.abs(s)<1e-14?0:30*s;
- return {i,t,mm:roadMm,roadMm,midRelMm:-roadMm,loadMm:0,pA:26-8*c+2*s,pB:22+7*c-2*s,roadPA:27+9*c+2*s,roadPB:25-7*c-2*s};
+ const t=i*dt,u=omega*t,d=30*Math.sin(u),v=30*omega*Math.cos(u),roadMm=Math.abs(d)<1e-14?0:d;
+ const mid=drive(-v,25,12,26),road=drive(v,28,13,26);
+ return {i,t,mm:roadMm,roadMm,midRelMm:-roadMm,loadMm:0,pA:mid.cap,pB:mid.rod,roadPA:road.cap,roadPB:road.rod,midVelocity:-v,roadVelocity:v};
 });
+const fiveFrame=t=>{
+ const u=omega*t,left=27*Math.sin(u),right=20*(.38*Math.sin(u)+.62*Math.sin(2*u));
+ return {configuration:'five',left:{roadMm:Math.abs(left)<1e-12?0:left},right:{roadMm:Math.abs(right)<1e-12?0:right}};
+};
 const fiveData=Array.from({length:n},(_,i)=>{
- const t=i*dt,u=2*Math.PI*t/4;
- const signal=(d,v)=>({roadMm:Math.abs(d)<1e-12?0:d,pA:27-8*Math.cos(v)+2*Math.sin(v),pB:23+7*Math.cos(v)-2*Math.sin(v),roadPA:29+9*Math.cos(v)+2*Math.sin(v),roadPB:24-7*Math.cos(v)-2*Math.sin(v)});
- const left=signal(27*Math.sin(u),u),right=signal(20*(.38*Math.sin(u)+.62*Math.sin(2*u)),2*u+.47);
- const pose=CADRenderer.suspensionPose({configuration:'five',left,right});
- return {configuration:'five',i,t,loadMm:pose.upperRelativeMm,left:{...left,midRelMm:pose.branches.left.relativeMm},right:{...right,midRelMm:pose.branches.right.relativeMm}};
+ const t=i*dt,frame=fiveFrame(t),pose=CADRenderer.suspensionPose(frame);
+ // Relative pin-to-pin span, including the movement of both lower pins and the free slider.
+ const h=.001, before=CADRenderer.suspensionPose(fiveFrame(t-h)),after=CADRenderer.suspensionPose(fiveFrame(t+h));
+ const branch=side=>{
+  const lo=before.branches[side],hi=after.branches[side];
+  const mv=(hi.relativeMm-lo.relativeMm)/(2*h),rv=(hi.roadMm-lo.roadMm)/(2*h),mid=drive(mv,25,12,15),road=drive(rv,28,13,31);
+  return {...frame[side],midRelMm:pose.branches[side].relativeMm,midVelocity:mv,roadVelocity:rv,pA:mid.cap,pB:mid.rod,roadPA:road.cap,roadPB:road.rod};
+ };
+ return {configuration:'five',i,t,loadMm:pose.upperRelativeMm,left:branch('left'),right:branch('right')};
 });
 const spec={
  three:{
@@ -164,7 +175,7 @@ function show(requested){
   if(window.combinedController)window.combinedController.enter(window.benchFocus);
   else window.bootBench();
  }
- if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1&v=studio1';
+ if(mode==='corner'&&!$('cornerFrame').getAttribute('src'))$('cornerFrame').src='corner.html?embed=1&v=pressure2';
  document.documentElement.dataset.labView=mode;
 }
 for(const name of Object.keys(tabs))$(tabs[name]).onclick=()=>show(name);

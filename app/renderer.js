@@ -41,7 +41,9 @@ function mapPair(a,b){
  return roles.map((role,i)=>{
   const bar=[a,b][i], shade=numeric[i]?clamp(bar/fullScale,0,1):0;
   const ends=hues[role]||hues.neutral;
-  const tint=(role==='missing'?[164,174,185]:lerp(ends[0],ends[1],shade)).map(x=>x/255);
+  const rgb=role==='missing'?[164,174,185]:lerp(ends[0],ends[1],shade);
+  const w=clamp((Math.abs(a-b)-equals)/1.2,0,1);
+  const tint=((role==='high'||role==='low')?lerp(lerp(...hues.neutral,shade),rgb,w*w*(3-2*w)):rgb).map(x=>x/255);
   return {role,bar,shade,tint,css:tintCss(tint),label:roleLabels[role]};
  });
 }
@@ -79,11 +81,13 @@ const pressureDisplay={
 
 function cutawayStates(p){return [...mapPair(p[0],p[1]),...mapPair(p[2],p[3])];}
 function tieLengthDelta(a,b){const x=around(tj[0],axes[0],a*rad),y=around(tj[1],axes[1],b*rad);return Math.hypot(...sub(y,x))-Math.hypot(...sub(tj[1],tj[0]));}
-function cutawaySections(a,b,p){
- const st=pose(a,b), state=cutawayStates(p);
+function cutawaySections(a,b){
+ // REC pressure channels are paired as recorded, but no validated line-to-CAD chamber map exists.
+ // Never assign a measured colour by piston travel or fill each physical end from column order.
+ const st=pose(a,b), neutral=mapPair(null,null);
  return sections.map((q,i)=>{
   const shift=i<2?st.strokes[i]:(Math.hypot(...sub(tj[1],tj[0]))-Math.hypot(...sub(st.joints[3],st.joints[2])))*.5;
-  return {piece:q.g,lo:q.lo,divider:clamp(q.piston+shift,q.lo+.050,q.hi-.050),hi:q.hi,a:state[q.pair],b:state[q.pair+1]};
+  return {piece:q.g,lo:q.lo,divider:clamp(q.piston+shift,q.lo+.050,q.hi-.050),hi:q.hi,a:neutral[0],b:neutral[1],pressureMapped:false};
  });
 }
 function makeTube(q, x0,x1,r,cap=true) {
@@ -305,7 +309,7 @@ function create(canvas,option={}){
   if(both){one(floor,true,[.16,.235,.28]);rigOffset=steerLayout;rotRig=[Math.cos(Math.PI-.30),Math.sin(Math.PI-.30)];}else one(grid,true);
   const casing=[];
   which.forEach(m=>{if(m.c==='pressure')casing.push(m);else one(m);});
-  const chambers=cutawaySections(a,b,p);
+  const chambers=cutawaySections(a,b);
   for(let i=0;i<chambers.length;i++){
    const q=sections[i], c=chambers[i], cut=c.divider, gap=.0075;
    renderCut(q,c.lo,cut-gap,q.r,c.a.tint);

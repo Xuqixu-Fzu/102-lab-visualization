@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>车辆角单元 · 102 实验室</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/corner.css?v=studio1">
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/corner.css?v=pressure2">
 </head><body>
 <main>
 <section class="modelArea">
@@ -71,7 +71,7 @@
   <p id="absoluteHeight">目标 2.210 m · 当前 2.210 m</p>
  </section>
  <section class="pressure">
-  <h2><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0l-3 3H6l-3-3ZM12 14l5-5M3 12h2m14 0h2M12 3v2"/></svg>悬架缸压力 <small>合成示意</small></h2>
+  <h2><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0l-3 3H6l-3-3ZM12 14l5-5M3 12h2m14 0h2M12 3v2"/></svg>悬架缸压力 <small id="strutMode" title="沿路况前进方向计算，即使暂停或拖动进度亦采用同一前进工况">合成示意</small></h2>
   <div id="capCard" class="pRow"><div><span>无杆腔 <em id="capRank">—</em></span><b id="capOut">—</b></div><div class="pBar"><i id="capDot"></i></div></div><div id="rodCard" class="pRow"><div><span>有杆腔 <em id="rodRank">—</em></span><b id="rodOut">—</b></div><div class="pBar"><i id="rodDot"></i></div></div>
   <div class="pressure-scale"><span>0</span><span>55</span><span>110 bar</span></div>
   <div hidden><i id="scaleHigh"></i><i id="scaleLow"></i></div>
@@ -82,6 +82,6 @@
 <dialog id="notes"><form method="dialog"><h2>模型说明<button class="iconBtn" aria-label="关闭说明"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
 <p>拖动路面剖面或直接点选凸包、凹坑，对比「高度保持」和「固定缸长」。转向角可手动调节；自动转向只在播放时生效。</p>
 <p>轮胎与轮毂取自 CAD。按低速、刚性轮胎且不离地的条件计算接触包络。高度保持按轮心升降几何反调缸长，固定缸长是运动学对照，不代表被动悬架。</p>
-<p>转向缸伸缩相对平路直行位置，仅示意几何变化。悬架压力为合成值，按同一缸内高红、低蓝显示，0–110 bar 内颜色随压力加深，近等压或缺数为灰。演示不代表实车控制效果或额定行程。</p></form></dialog>
-<script src="assets/geometry/corner-wheel.js"></script><script src="app/corner.js?v=studio1"></script>
+<p>这里显示合成驱动压力，按同一缸内高红、低蓝；近等压渐变为灰。路况前进时，轮端升高则悬架缸向上缩回、下方有杆腔示意增压；轮端下降则向下伸出、上方无杆腔示意增压。暂停或来回拖动进度显示同一前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
+<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/corner.js?v=pressure2"></script>
 </body></html>

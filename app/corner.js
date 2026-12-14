@@ -56,7 +56,8 @@ function sphereMesh(){const arr=[],N=20,M=14,pt=(i,j)=>{const a=i*2*Math.PI/N,b=
 const cube=boxMesh(),tube=tubeMesh(),openTube=tubeMesh(false),sphere=sphereMesh();
 function gridMesh(step,strong){const v=[],n=[0,1,0];for(let i=-24;i<=24;i++){if((i%4===0)!==strong)continue;const p=i*step;vert(v,[p,0,-5],n);vert(v,[p,0,5],n);vert(v,[-5,0,p],n);vert(v,[5,0,p],n);}return mesh(v,null,gl.LINES);}
 const grid=gridMesh(.25,false),gridBold=gridMesh(.25,true);
-const BUMP=1.22,DIP=3.30,ROAD_END=5.5;
+const BUMP=1.22,DIP=3.30,ROAD_END=5.5,ROAD_SPEED=.54;
+const routeSteer=s=>22*Math.sin(s*1.58-.82);
 const WHEEL_X=-.304566, WHEEL_R=.71985, WHEEL_NEUTRAL=.835;
 const BOTTOM_GAP=.0015, BENCH_TOP=2.210, ROAD_LEVEL=WHEEL_NEUTRAL-WHEEL_R-BOTTOM_GAP;
 const STEER_BASE=[.995,1.025,.630],STEER_ARM=[.062,.105,.385];
@@ -130,10 +131,12 @@ function controls(){
  }
  $('active').setAttribute('aria-pressed',String(state.hold));$('locked').setAttribute('aria-pressed',String(!state.hold));
  $('tagTopState').textContent=state.hold?'保持目标高度':'固定缸长 · 随轮端升降';
- const pressure=over?.pressure || classifyPressures(press());
+ const pressure=over?.pressure || classifyPressures({cap:45,rod:45});
+ const v=over?.pressure.strokeSpeedMMps||0;
+ $('strutMode').textContent=!state.hold?'随动 · 缸长固定':Math.abs(v)<1?'近零速 · 示意平衡':v>0?'补偿 · 向下伸出':'补偿 · 向上缩回';
  for(const side of ['cap','rod']){
   const v=pressure[side],rank={high:'较高',low:'较低',equal:'近等',unknown:'不可比'}[v.status];
-  $(side+'Out').textContent=Number.isFinite(v.value)?v.value.toFixed(1)+' bar':'—';
+  $(side+'Out').textContent=Number.isFinite(v.value)?v.value.toFixed(2)+' bar':'—';
   $(side+'Rank').textContent=rank;
   $(side+'Card').style.setProperty('--sample-color',cssColor(v.color));
   $(side+'Card').dataset.rank=v.status;$(side+'Card').style.setProperty('--value',clamp(v.value/PRESSURE_LIMIT,0,1)*100+'%');
@@ -151,16 +154,21 @@ for(const [id,stops] of [['scaleHigh',pressureRamp.high],['scaleLow',pressureRam
  $(id).style.background='linear-gradient(90deg,'+stops.map(cssColor).join(',')+')';
 }
 $('legendNeutral').style.backgroundColor=cssColor(pressureRamp.neutral);
-function press(){
- const h=state.travel/75,d=state.road,k=(1-Math.exp(-2*d))*Math.sin(3.9*d-1.88);
- return {cap:66+23*h+7*k,rod:31-10*h-4*k};
+function press(distance,yaw){
+ // Compare neighboring points of the forward demonstration, even while paused or scrubbing backwards.
+ // The cap chamber is above the piston; positive rod extension is DOWN, opposite to wheel lift.
+ const da=.018, a=Math.max(0,distance-da),b=Math.min(ROAD_END,distance+da);
+ const steer=s=>yaw+(state.autoSteer?deg(routeSteer(s)-routeSteer(distance)):0);
+ const rate=state.hold?-(contactAngle(b,steer(b)).wheelY-contactAngle(a,steer(a)).wheelY)*ROAD_SPEED/(b-a)*1000:0;
+ return window.DemoPressure.pair(rate,state.hold?45:32,29,44);
 }
 function classifyPressures(p){
  const complete=[p.cap,p.rod].every(x=>Number.isFinite(x)&&x>=0);
  const signed=complete?p.cap-p.rod:NaN,tied=complete&&Math.abs(signed)<PRESSURE_NEAR;
  const entry=(value,high)=>{
   const status=!complete?'unknown':tied?'equal':high?'high':'low';
-  const ramp=pressureRamp[status],color=ramp?mix(...ramp,clamp(value/PRESSURE_LIMIT,0,1)):pressureRamp.neutral;
+  const ramp=pressureRamp[status],weight=clamp((Math.abs(signed)-PRESSURE_NEAR)/2,0,1);
+  const color=ramp?mix(pressureRamp.neutral,mix(...ramp,clamp(value/PRESSURE_LIMIT,0,1)),weight*weight*(3-2*weight)):pressureRamp.neutral;
   return {value:Number.isFinite(value)&&value>=0?value:null,status,color};
  };
  return {cap:entry(p.cap,signed>0),rod:entry(p.rod,signed<0),scaleBar:[0,PRESSURE_LIMIT],nearDifferenceBar:PRESSURE_NEAR};
@@ -264,7 +272,7 @@ function render(){
  cyl([x,lo-.086,z],[x,lo-.044,z],.087,colors.dark);
  cyl([x,joint[1],z],[x,yp,z],.055,colors.metal,.31);
  cyl([x,yp-.022,z],[x,yp+.022,z],.109,colors.metal,.20);
- const pressure=classifyPressures(press());
+ const p=press(distance,d),pressure={...classifyPressures(p),strokeSpeedMMps:p.velocity,axis:[0,-1,0]};
  const cr=pressure.cap.color,br=pressure.rod.color;
  if(state.cutaway){
    gl.depthMask(false);
@@ -316,8 +324,8 @@ function loop(now){
  if(state.playing){
   if(!state.last)state.last=now;
   const dt=Math.min(.075,(now-state.last)/1000);state.phase+=dt;state.last=now;
-  state.road=Math.min(ROAD_END,state.road+dt*.54);
-  if(state.autoSteer)state.steer=22*Math.sin(state.road*1.58-.82);
+  state.road=Math.min(ROAD_END,state.road+dt*ROAD_SPEED);
+  if(state.autoSteer)state.steer=routeSteer(state.road);
   if(state.road>=ROAD_END)stop();
   dirty=true;
  }
