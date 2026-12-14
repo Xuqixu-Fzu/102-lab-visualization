@@ -81,7 +81,7 @@
 </main>
 <dialog id="notes"><form method="dialog"><h2>模型说明<button class="iconBtn" aria-label="关闭说明"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
 <p>拖动路面剖面或直接点选凸包、凹坑，对比「高度保持」和「固定缸长」。转向角可手动调节；自动转向只在播放时生效。</p>
-<p>轮胎与轮毂取自 CAD。按低速、刚性轮胎且不离地的条件计算接触包络。高度保持按轮心升降几何反调缸长，固定缸长是运动学对照，不代表被动悬架。</p>
-<p>这里显示合成驱动压力，按同一缸内高红、低蓝；近等压渐变为灰。路况前进时，轮端升高则悬架缸向上缩回、下方有杆腔示意增压；轮端下降则向下伸出、上方无杆腔示意增压。暂停或来回拖动进度显示同一前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
-<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/corner.js?v=pressure2"></script>
+<p>轮胎与轮毂取自原 CAD；车架、下摆臂和两支液压缸为概念机构。摆臂绕两内铰共轴转动、杆长不变，悬架缸沿实际两销连线伸缩。高度保持和固定缸长均为运动学对照，不代表车辆悬架拓扑或闭环控制。轮胎接触按低速刚轮计算，不模拟受载变形。</p>
+<p>这里显示合成驱动压力，按同一缸内高红、低蓝；近等压渐变为灰。路况前进时，轮端升高则摆臂带动悬架缸缩回时，下方有杆腔示意增压；伸出时，上方无杆腔示意增压。暂停或来回拖动进度显示同一前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
+<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/corner.js?v=corner4"></script>
 </body></html>

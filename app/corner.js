@@ -38,6 +38,7 @@ const Ry=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0,0,1,0,0,s,0,c,0,
 function mul(a,b){const c=Array(16).fill(0);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)c[i*4+j]+=a[k*4+j]*b[i*4+k];return c;}
 const mix=(a,b,w)=>a.map((x,i)=>x+(b[i]-x)*w);
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+const add=(a,b)=>a.map((x,i)=>x+b[i]), mult=(a,k)=>a.map(x=>x*k);
 const dot=(a,b)=>a.reduce((x,y,i)=>x+y*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const s=Math.hypot(...a)||1;return a.map(x=>x/s);};
@@ -53,7 +54,33 @@ const vert=(v,p,n)=>{v.push(...p,...n);};
 function boxMesh(){const res=[];for(const [n,a,b] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,-1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[0,0,1],[-1,0,0]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]]]){const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>n.map((x,i)=>(x+u*a[i]+v*b[i])/2));[0,1,2,0,2,3].forEach(i=>vert(res,pts[i],n));}return mesh(res);}
 function tubeMesh(cap=true,N=48,st=0,ed=2*Math.PI){const arr=[];for(let i=0;i<N;i++){const a=st+(ed-st)*i/N,b=st+(ed-st)*(i+1)/N;const x=Math.cos(a),z=Math.sin(a),k=Math.cos(b),w=Math.sin(b),p=[x,-.5,z],q=[k,-.5,w],r=[k,.5,w],t=[x,.5,z],n=[x,0,z],m=[k,0,w];[[p,n],[t,n],[r,m],[p,n],[r,m],[q,m]].forEach(([v,h])=>vert(arr,v,h));if(cap){for(const j of [-.5,.5]){const nf=[0,Math.sign(j),0];[[0,j,0],[x,j,z],[k,j,w]].forEach(v=>vert(arr,v,nf));}}}return mesh(arr);}
 function sphereMesh(){const arr=[],N=20,M=14,pt=(i,j)=>{const a=i*2*Math.PI/N,b=j*Math.PI/M;return [Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b)];};for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);for(const x of [a,b,c,a,c,d])vert(arr,x,x);}return mesh(arr);}
-const cube=boxMesh(),tube=tubeMesh(),openTube=tubeMesh(false),sphere=sphereMesh();
+function profileMesh(inner=0,arc=Math.PI*2,start=0,N=48){
+ const vs=[],axis=[0,1,0],n=t=>[Math.cos(t),0,Math.sin(t)];
+ const pt=(v,r,y)=>[v[0]*r,y,v[2]*r];
+ const tri=(a,b,c,n,m,k)=>{vert(vs,a,n);vert(vs,b,m);vert(vs,c,k);};
+ const quad=(a,b,c,d,n)=>{tri(a,b,c,n,n,n);tri(a,c,d,n,n,n);};
+ for(let i=0;i<N;i++){
+  const a=n(start+arc*i/N),b=n(start+arc*(i+1)/N),p=pt(a,1,-.5),q=pt(b,1,-.5),r=pt(b,1,.5),s=pt(a,1,.5),
+        h=pt(a,inner,-.5),j=pt(b,inner,-.5),k=pt(b,inner,.5),m=pt(a,inner,.5);
+  tri(p,s,r,a,a,b);tri(p,r,q,a,b,b);quad(p,q,j,h,mult(axis,-1));quad(s,r,k,m,axis);
+  if(inner>0){tri(h,j,k,mult(a,-1),mult(b,-1),mult(b,-1));tri(h,k,m,mult(a,-1),mult(b,-1),mult(a,-1));}
+  if(arc<2*Math.PI-.001&&i===0)quad(p,h,m,s,cross(axis,a));
+  if(arc<2*Math.PI-.001&&i===N-1)quad(q,r,k,j,cross(b,axis));
+ }
+ return mesh(vs);
+}
+function bevelBar(){
+ const out=[], c=.34,p=[[-c,-.5],[c,-.5],[.5,-c],[.5,c],[c,.5],[-c,.5],[-.5,c],[-.5,-c]],pt=(n,j)=>[p[n][0],j,p[n][1]];
+ for(let i=0;i<p.length;i++){
+  const j=(i+1)%p.length,a=pt(i,-.5),b=pt(j,-.5),c=pt(j,.5),d=pt(i,.5),n=unit(cross(sub(d,a),sub(b,a)));
+  for(const v of [a,d,c,a,c,b])vert(out,v,n);
+  for(const y of [-.5,.5])for(const v of [[0,y,0],pt(i,y),pt(j,y)])vert(out,v,[0,y*2,0]);
+ }
+ return mesh(out);
+}
+const cube=boxMesh(),tube=tubeMesh(),sphere=sphereMesh(),bar=bevelBar(),APERTURE=.80;
+const windowMesh=inner=>profileMesh(inner,2*Math.PI-2*APERTURE,APERTURE);
+const wallWindow=windowMesh(.874),capWindow=windowMesh(0),rodWindow=windowMesh(.436);
 function gridMesh(step,strong){const v=[],n=[0,1,0];for(let i=-24;i<=24;i++){if((i%4===0)!==strong)continue;const p=i*step;vert(v,[p,0,-5],n);vert(v,[p,0,5],n);vert(v,[-5,0,p],n);vert(v,[5,0,p],n);}return mesh(v,null,gl.LINES);}
 const grid=gridMesh(.25,false),gridBold=gridMesh(.25,true);
 const BUMP=1.22,DIP=3.30,ROAD_END=5.5,ROAD_SPEED=.54;
@@ -63,6 +90,10 @@ const BOTTOM_GAP=.0015, BENCH_TOP=2.210, ROAD_LEVEL=WHEEL_NEUTRAL-WHEEL_R-BOTTOM
 const STEER_BASE=[.995,1.025,.630],STEER_ARM=[.062,.105,.385];
 const STEER_NEUTRAL=Math.hypot(STEER_ARM[0]-STEER_BASE[0],WHEEL_NEUTRAL+STEER_ARM[1]-STEER_BASE[1],STEER_ARM[2]-STEER_BASE[2]);
 const STEER_BARREL=.580,STEER_ROD=.670;
+const ARM_INNER_X=.740,ARM_INNER_Y=.687,ARM_INNER_Z=[-.190,.240],OUTER_X=.100,OUTER_Y=-.235,OUTER_Z=.011;
+const ARM_RADIUS=Math.hypot(ARM_INNER_X-OUTER_X,ARM_INNER_Y-WHEEL_NEUTRAL-OUTER_Y);
+const STRUT_TOP=[.157,2.175,.064],STRUT_FOOT=[.157,.255,.064],STRUT_NEUTRAL=STRUT_TOP[1]-WHEEL_NEUTRAL-STRUT_FOOT[1];
+const STRUT_ROD=.615,STRUT_CAP=.139,STRUT_GLAND=.788,STRUT_WALL=.141,STRUT_BORE=.122,STRUT_PISTON_HALF=.014;
 const bodyX=[-1.25,.42], groundWheel=new Float32Array(raw(window.CORNER_WHEEL.tire.v));
 const hill=(u,c,w,h)=>{const q=(u-c)/w;if(Math.abs(q)>=1)return 0; const a=.5+.5*Math.cos(Math.PI*q);return h*a*a;};
 const elevation=u=>hill(u,BUMP,1.10,.095)+hill(u,DIP,1.22,-.075);
@@ -79,9 +110,9 @@ function roadSurface(x0,x1,offset=0,z0=-6,z1=11){
 const asphalt=roadSurface(...bodyX), worn=roadSurface(-.64,.095,.0008);
 const markingLeft=roadSurface(bodyX[0]+.060,bodyX[0]+.084,.003),markingRight=roadSurface(bodyX[1]-.085,bodyX[1]-.061,.003);
 function profileSides(){
- const out=[],base=-.16,d=.035,start=-6,end=11, n=(end-start)/d;
+ const out=[],d=.035,start=-6,end=11, n=(end-start)/d;
  for(const x of bodyX)for(let i=0;i<Math.ceil(n);i++){
-  const z=start+i*d,e=Math.min(end,z+d),u=[x,surface(z),z],v=[x,surface(e),e],a=[x,base,z],b=[x,base,e],N=[x<0?-1:1,0,0];
+  const z=start+i*d,e=Math.min(end,z+d),u=[x,surface(z),z],v=[x,surface(e),e],a=[x,surface(z)-.045,z],b=[x,surface(e)-.045,e],N=[x<0?-1:1,0,0];
   for(const p of [u,a,v,a,b,v])vert(out,p,N);
  }
  return mesh(out);
@@ -103,11 +134,46 @@ function contactAngle(distance,yaw){
 }
 function draw(o,m,c,shin=0,a=1,fluid=0){gl.bindBuffer(gl.ARRAY_BUFFER,o.b);gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(A.n,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(U.uModel,false,m);gl.uniformMatrix3fv(U.uN,false,normal(m));gl.uniform4f(U.uColor,c[0],c[1],c[2],a);gl.uniform1f(U.uShine,shin);gl.uniform1f(U.uFluid,fluid);if(o.e){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.e);gl.drawElements(o.mode,o.size,gl.UNSIGNED_SHORT,0);}else gl.drawArrays(o.mode,0,o.size);}
 const rgb=(h)=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
-const colors={tire:rgb('252d35'),hub:rgb('c1cdd6'),body:rgb('5e788d'),dark:rgb('314653'),guide:rgb('96b6c5'),metal:rgb('ddeaf3'),gold:rgb('e5ac55'),load:rgb('4ed5a9'),rubber:rgb('303a3d'),cap:rgb('fb5d3d'),rod:rgb('2eaaef')};
+const colors={tire:rgb('252c31'),hub:rgb('b5c4cc'),body:rgb('496370'),dark:rgb('293b45'),guide:rgb('7e98a5'),metal:rgb('d4e5ed'),bronze:rgb('ba9360'),load:rgb('74a29f'),sleeve:rgb('495662')};
 function box(p,d,c,shine=.05){draw(cube,mul(T(...p),S(...d)),c,shine);}
 function cyl(a,b,r,c,shine=.1,o=tube,alpha=1,fluid=0){draw(o,frame(a,b,r),c,shine,alpha,fluid);}
 function ball(p,r,c,shine=.12){draw(sphere,mul(T(...p),S(r,r,r)),c,shine);}
-function beam(a,b,width,depth,c){draw(cube,frame(a,b,width,depth),c,.14);}
+function beam(a,b,width,depth,c,k=.12){draw(bar,frame(a,b,width,depth),c,k);}
+const path=(a,b,t)=>a.map((x,i)=>x+b[i]*t);
+function axial(a,b,r,m,ink,eye,shine,fluid=0){
+ const v=sub(b,a), l=Math.hypot(...v);if(l<.00001)return;
+ const y=mult(v,1/l),e=sub(eye,mix(a,b,.5)),front=sub(e,mult(y,dot(y,e))), x=Math.hypot(...front)>.001?unit(front):unit(cross(y,[0,0,1])),z=cross(x,y),p=mix(a,b,.5);
+ draw(m,[...mult(x,r),0,...v,0,...mult(z,r),0,...p,1],ink,shine,1,fluid);
+}
+function fork(center,t,spread=.11,inner=.065){
+ const h=t===0?[1,0,0]:[0,0,1], perp=[h[2],0,-h[0]];
+ const k=s=>add(center,mult(h,s));
+ for(const t of [-1,1]){const q=k(t*spread/2);beam(path(q,perp,-.086),path(q,perp,.032),.042,.12,colors.body,.1);}
+ cyl(k(-spread*.67),k(spread*.67),inner*.35,colors.metal,.24);
+ cyl(k(-spread*.58),k(spread*.58),inner*.60,colors.guide,.16);
+ for(const t of [-1,1]){cyl(k(t*spread*.51),k(t*spread*.66),inner*.68,colors.dark,.17);cyl(k(t*spread*.63),k(t*spread*.75),inner*.44,colors.metal,.25);}
+}
+function poseAt(distance,yaw,hold){
+ const c=contactAngle(distance,yaw),y=c.wheelY,dy=y-WHEEL_NEUTRAL,b=hold?0:dy,
+       inner=ARM_INNER_Y+b,outerY=y+OUTER_Y;
+ const q=outerY-inner, swing=Math.asin(clamp(q/ARM_RADIUS,-1,1)), lower=[ARM_INNER_X-ARM_RADIUS*Math.cos(swing),outerY,OUTER_Z],dx=lower[0]-OUTER_X;
+ // The road varies along Z only. This X translation leaves the already evaluated tyre contact envelope unchanged.
+ const innerPins=ARM_INNER_Z.map(z=>[ARM_INNER_X,inner,z]);
+ const joint=[STRUT_FOOT[0]+dx,y+STRUT_FOOT[1],STRUT_FOOT[2]],top=add(STRUT_TOP,[0,b,0]), delta=sub(joint,top),len=Math.hypot(...delta),axis=unit(delta),wheelYaw=mul(T(dx,y,0),Ry(yaw)),
+       piston=path(top,axis,len-STRUT_ROD),gland=path(top,axis,STRUT_GLAND),transform=p=>point(wheelYaw,p).slice(0,3);
+ const kpin=[dx,y,.005],armRoot=transform([.035,.071,.045]),armTip=transform(STEER_ARM),rack=add(STEER_BASE,[0,b,0]),steerDelta=sub(armTip,rack),steerLength=Math.hypot(...steerDelta),steerAxis=unit(steerDelta);
+ return {c,y,b,dy,dx,swing,lower,innerPins,joint,top,len,axis,wheelYaw,piston,gland,kpin,armRoot,armTip,rack,steerLength,steerAxis};
+}
+// Conservative visible label test: a ray-to-component hides labels covered by the tyre envelope.
+function tyreOccludes(eye,anchor,p,angle){
+ const inv=Ry(-angle),coords=x=>point(inv,sub(x,[p.dx,p.y,0])).slice(0,3),a=coords(eye),b=coords(anchor),v=sub(b,a);
+ let lo=0,hi=.992;
+ if(Math.abs(v[0])<1e-8){if(a[0]<-.503||a[0]>-.106)return false;}
+ else{const q=[(-.503-a[0])/v[0],(-.106-a[0])/v[0]].sort((a,b)=>a-b);lo=Math.max(lo,q[0]);hi=Math.min(hi,q[1]);}
+ if(lo>hi)return false;
+ const t=clamp(-(a[1]*v[1]+a[2]*v[2])/(v[1]*v[1]+v[2]*v[2]||1),lo,hi);
+ return (a[1]+v[1]*t)**2+(a[2]+v[2]*t)**2<.703**2;
+}
 const state={steer:-16,travel:0,road:0,hold:true,autoSteer:true,playing:false,phase:0,cutaway:true,yaw:-.69,pitch:.345,scale:1,drag:false,last:0};
 let dirty=true,over=null,projection=null;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -141,9 +207,6 @@ function controls(){
   $(side+'Card').style.setProperty('--sample-color',cssColor(v.color));
   $(side+'Card').dataset.rank=v.status;$(side+'Card').style.setProperty('--value',clamp(v.value/PRESSURE_LIMIT,0,1)*100+'%');
  }
- const pair=[pressure.cap,pressure.rod],hi=pair.find(v=>v.status==='high'),lo=pair.find(v=>v.status==='low');
- $('legendHigh').style.backgroundColor=cssColor(hi?.color||pressureRamp.high[1]);
- $('legendLow').style.backgroundColor=cssColor(lo?.color||pressureRamp.low[1]);
  $('play').title=state.playing?'暂停路况':'播放路况';$('play').setAttribute('aria-label',$('play').title);$('play').setAttribute('aria-pressed',String(state.playing));
 }
 // Relative rank chooses hue. Absolute bar on one fixed range chooses depth.
@@ -154,12 +217,13 @@ for(const [id,stops] of [['scaleHigh',pressureRamp.high],['scaleLow',pressureRam
  $(id).style.background='linear-gradient(90deg,'+stops.map(cssColor).join(',')+')';
 }
 $('legendNeutral').style.backgroundColor=cssColor(pressureRamp.neutral);
+for(const [id,key] of [['legendHigh','high'],['legendLow','low']])$(id).style.backgroundColor=cssColor(mix(...pressureRamp[key],.46));
 function press(distance,yaw){
  // Compare neighboring points of the forward demonstration, even while paused or scrubbing backwards.
  // The cap chamber is above the piston; positive rod extension is DOWN, opposite to wheel lift.
  const da=.018, a=Math.max(0,distance-da),b=Math.min(ROAD_END,distance+da);
  const steer=s=>yaw+(state.autoSteer?deg(routeSteer(s)-routeSteer(distance)):0);
- const rate=state.hold?-(contactAngle(b,steer(b)).wheelY-contactAngle(a,steer(a)).wheelY)*ROAD_SPEED/(b-a)*1000:0;
+ const rate=(poseAt(b,steer(b),state.hold).len-poseAt(a,steer(a),state.hold).len)*ROAD_SPEED/(b-a)*1000;
  return window.DemoPressure.pair(rate,state.hold?45:32,29,44);
 }
 function classifyPressures(p){
@@ -172,12 +236,6 @@ function classifyPressures(p){
   return {value:Number.isFinite(value)&&value>=0?value:null,status,color};
  };
  return {cap:entry(p.cap,signed>0),rod:entry(p.rod,signed<0),scaleBar:[0,PRESSURE_LIMIT],nearDifferenceBar:PRESSURE_NEAR};
-}
-function axes(y,moving){
- const p=point(moving,[0,0,0]);const red=rgb('52878a');const white=rgb('49656a');
- cyl([-.88,.023,.84],[-.55,.023,.84],.010,red);
- cyl([-.88,.023,.84],[-.88,.023,.56],.010,white);
- cyl([-.88,.023,.84],[-.88,.24,.84],.010,white);
 }
 function shadows(){
  gl.depthMask(false);
@@ -194,118 +252,113 @@ function render(){
  const eye=[end[0]+r*sy*cp,end[1]+r*sp,end[2]+r*cy*cp];
  projection=mul(perspective(deg(32),asp,.07,70),look(eye,end));gl.uniformMatrix4fv(U.uVP,false,projection);gl.uniform3fv(U.uEye,eye);
  draw(grid,T(0,0,0),rgb('38586b'),0,.27);draw(gridBold,T(0,0,0),rgb('476677'),0,.34);shadows();
- const distance=state.road, d=deg(state.steer), c=contactAngle(distance,d), y=c.wheelY;
- const dy=y-WHEEL_NEUTRAL, b=state.hold?0:dy;
+ const distance=state.road,d=deg(state.steer),P=poseAt(distance,d,state.hold), {c,y,b,dy,dx,joint,top,axis,len,wheelYaw,kpin,lower,innerPins,rack,armRoot,armTip,steerLength,steerAxis}=P;
  state.travel=dy*1e3;
- const rot=Ry(d), wheelYaw=mul(T(0,y,0),rot),
-       spinAround=mul(T(WHEEL_X,0,0),mul(Rx(c.spin),T(-WHEEL_X,0,0))),
-       wheel=mul(wheelYaw,spinAround);
- // Suspension and tie-rod attachments follow the steering knuckle but do not spin with the tire.
- const transform=p=>point(wheelYaw,p).slice(0,3);
- const tyreCenter=transform([WHEEL_X,0,0]);
+ const spinAround=mul(T(WHEEL_X,0,0),mul(Rx(c.spin),T(-WHEEL_X,0,0))),wheel=mul(wheelYaw,spinAround);
+ const tyreCenter=point(wheelYaw,[WHEEL_X,0,0]).slice(0,3);
  const roadM=T(0,0,-distance);
- draw(roadSide,roadM,rgb('364754'),.02);draw(asphalt,roadM,rgb('41515d'),.03);
- draw(worn,roadM,rgb('3b4a55'),.03);draw(markingLeft,roadM,rgb('b9bcc2'),.03);draw(markingRight,roadM,rgb('b9bcc2'),.03);
+ draw(roadSide,roadM,rgb('364754'),.02);draw(asphalt,roadM,rgb('3e4b54'),.013);
+ draw(worn,roadM,rgb('39464f'),.012);draw(markingLeft,roadM,rgb('8c9499'),.02);draw(markingRight,roadM,rgb('8c9499'),.02);
  const sn=unit([0,1,-(surface(distance+c.contactZ+.003)-surface(distance+c.contactZ-.003))/.006]);
- const foot=[c.contactX,c.roadAt+.006,c.contactZ];
+ const foot=[c.contactX+dx,c.roadAt+.003,c.contactZ];
  gl.depthMask(false);draw(tube,frame(foot,foot.map((x,i)=>x+.002*sn[i]),.18,.105),rgb('09131a'),0,.42);gl.depthMask(true);
- axes(y,wheelYaw);
  // Constant reference line uses world coordinates even in the fixed-length comparison.
  for(let i=0;i<12;i++){const u=-.79+i*.165;cyl([u,BENCH_TOP,-.36],[u+.098,BENCH_TOP,-.36],.0065,rgb('66e4bf'),.10);}
- // Carriage and chassis rise only when height-hold is disabled.
- box([.53,2.10+b,.035],[1.16,.17,.55],colors.body);
- box([.53,2.192+b,.035],[1.19,.036,.59],colors.guide);
- box([.39,1.971+b,.035],[.79,.090,.38],colors.dark);
- box([.83,1.408+b,-.24],[.22,1.39,.14],colors.body);
- beam([.83,1.44+b,-.24],[.31,2.05+b,-.24],.082,.091,colors.guide);
- beam([.86,.73+b,-.24],[.50,.75+b,-.24],.064,.08,colors.body);
- box([.22,2.191+b,.036],[.40,.033,.36],colors.load,.14);
- for(const z of [-.112,.182])for(const x of [.080,.366])cyl([x,2.181+b,z],[x,2.225+b,z],.018,colors.metal);
- // Articulated mount and wheel-end carrier: the kingpin can steer inside the moving strut support.
- const joint=[.157,y+.255,.064], kpin=[0,y,.005];
- const lower=[.10,y-.235,.011];
- beam([.74,.687+b,-.19],lower,.09,.078,colors.guide);
- beam([.74,.687+b,.24],lower,.09,.078,colors.guide);
- cyl([.74,.687+b,-.24],[.74,.687+b,.292],.043,colors.dark);
- ball(lower,.072,colors.metal);
- beam([.105,y-.22,.016],joint,.104,.106,colors.body);
- cyl([.0,y-.218,.005],[.0,y+.27,.005],.062,colors.guide);
- cyl([.0,y+.261,.005],joint,.050,colors.metal);
- ball(joint,.070,colors.guide);
- // Measured-shaped tire and hub come from one original left wheel and move as one rigid pair.
- draw(cad.tire,wheel,colors.tire,.19);draw(cad.hub,wheel,colors.hub,.23);
- const armRoot=transform([.035,.071,.045]),armTip=transform(STEER_ARM),rack=[STEER_BASE[0],STEER_BASE[1]+b,STEER_BASE[2]];
- beam(armRoot,armTip,.067,.076,colors.gold);
- // The installed steering cylinder pivots at its chassis pin; its barrel and rod stay coaxial.
- const steerSpan=sub(armTip,rack), steerLength=Math.hypot(...steerSpan), steerAxis=unit(steerSpan);
+ // Compact chassis section, local tower and triangulated drop support. Geometry is illustrative, not a vehicle chassis design.
+ const sh=(x,h,z)=>[x,h+b,z];
+ beam(sh(.51,2.094,-.46),sh(.51,2.094,.56),.27,.142,colors.dark,.17);
+ beam(sh(.51,2.174,-.46),sh(.51,2.174,.56),.31,.048,colors.guide,.21);
+ beam(sh(.59,2.007,-.39),sh(.59,2.007,.42),.18,.060,colors.body,.16);
+ for(const z of [-.255,.255]){
+  beam(sh(.180,2.108,z*.40),sh(.536,2.108,z),.11,.11,colors.body,.15);
+  beam(sh(.556,2.034,z),sh(.785,.838,z*.91),.115,.118,colors.body,.12);
+ }
+ beam(sh(.741,.744,-.356),sh(.741,.744,.471),.186,.112,colors.dark,.15);
+ beam(sh(.810,.833,.282),sh(.968,.985,.601),.11,.083,colors.body,.15);
+ box(sh(.53,2.206,.068),[.32,.008,.39],colors.load,.14);
+ for(const x of [.400,.649])for(const z of [-.087,.224])cyl(sh(x,2.207,z),sh(x,2.218,z),.010,colors.metal,.24);
+ beam(sh(.170,2.122,.064),sh(.58,2.122,.064),.114,.088,colors.body,.16);
+ fork(top,1,.133,.067);
+ for(const p of innerPins){
+  const a=add(p,[0,0,-.040]),v=add(p,[0,0,.040]);
+  cyl(a,v,.051,colors.dark,.13);cyl(add(a,[0,0,-.014]),add(v,[0,0,.014]),.032,colors.guide,.22);
+ }
+ for(const p of innerPins){
+  beam(p,lower,.082,.072,colors.body,.12);
+  beam(mix(p,lower,.12),mix(p,lower,.88),.037,.083,colors.guide,.17);
+ }
+ const bottom=[dx+.038,y-.214,.014],steerTop=[dx+.038,y+.215,.013];
+ ball(lower,.061,colors.dark,.18);beam(lower,bottom,.111,.099,colors.body,.16);
+ beam(bottom,steerTop,.138,.151,colors.dark,.16);
+ cyl([dx,y-.226,.005],[dx,y+.238,.005],.045,colors.guide,.21);
+ beam(steerTop,joint,.113,.084,colors.body,.14);
+ fork(joint,1,.130,.055);
+ cyl([dx-.115,y,.002],[dx+.031,y,.002],.126,colors.dark,.18);
+ draw(cad.tire,wheel,colors.tire,.055);draw(cad.hub,wheel,colors.hub,.27);
+ beam(armRoot,armTip,.062,.070,colors.body,.17);
  const onSteerAxis=u=>rack.map((x,i)=>x+steerAxis[i]*u);
  const gland=onSteerAxis(STEER_BARREL),steerPiston=onSteerAxis(steerLength-STEER_ROD);
- const steerSteel=rgb('c1d0d7'), steerTube=rgb('637781'), steerCap=rgb('34494e'), steerBand=rgb('c2a47a');
- // Chassis arm extends to the clevis and never moves with wheel steer.
- beam([.862,1.025+b,-.205],[.970,1.025+b,.588],.112,.124,colors.body);
- box([.973,1.025+b,.618],[.142,.136,.150],colors.dark,.10);
- const pin=(c,xr,h,col)=>cyl([c[0],c[1]-h/2,c[2]],[c[0],c[1]+h/2,c[2]],xr,col,.21);
- box([rack[0],rack[1]+.064,rack[2]],[.149,.021,.119],colors.guide,.14);
- box([rack[0],rack[1]-.064,rack[2]],[.149,.021,.119],colors.guide,.14);
- pin(rack,.022,.159,steerSteel);pin(rack,.050,.097,steerCap);
- cyl(onSteerAxis(.029),onSteerAxis(.112),.039,steerCap);
- cyl(onSteerAxis(.093),onSteerAxis(.560),.072,steerTube,.16);
- cyl(onSteerAxis(.096),onSteerAxis(.135),.080,steerCap);
- cyl(onSteerAxis(.540),gland,.083,steerCap,.16);
- cyl(onSteerAxis(.569),gland,.046,steerSteel,.21);
- cyl(onSteerAxis(.302),onSteerAxis(.320),.0735,steerBand,.08);
- for(const u of [.180,.478]){
-  const q=onSteerAxis(u);
-  cyl([q[0],q[1]+.060,q[2]],[q[0],q[1]+.093,q[2]],.016,steerCap,.17);
-  cyl([q[0],q[1]+.087,q[2]],[q[0],q[1]+.103,q[2]],.020,steerSteel,.15);
+ const steerSteel=colors.metal,steerTube=colors.sleeve,steerCap=colors.dark,steerBand=colors.bronze;
+ // The rod and barrel are both aimed from the inner joint to the outer spherical end.
+ beam(sh(.830,.875,.310),rack,.127,.102,colors.body,.16);
+ fork(rack,1,.116,.056);
+ cyl(onSteerAxis(.038),onSteerAxis(.115),.041,steerCap,.15);
+ cyl(onSteerAxis(.093),onSteerAxis(.553),.069,steerTube,.24);
+ cyl(onSteerAxis(.091),onSteerAxis(.126),.077,colors.guide,.24);
+ cyl(onSteerAxis(.548),gland,.081,steerCap,.24);
+ cyl(onSteerAxis(.570),onSteerAxis(.586),.045,steerSteel,.25);
+ cyl(onSteerAxis(.301),onSteerAxis(.316),.0705,steerBand,.20);
+ for(const u of [.166,.485]){
+  const q=onSteerAxis(u),up=unit(sub([0,1,0],mult(steerAxis,steerAxis[1])));
+  cyl(path(q,up,.062),path(q,up,.089),.016,steerCap,.17);
+  cyl(path(q,up,.085),path(q,up,.104),.019,steerSteel,.15);
  }
- // Solid metal rod is shown outside the gland. Its fixed hidden length stays inside the barrel over the demonstration range.
- cyl(gland,armTip,.026,steerSteel,.48);
- cyl(onSteerAxis(steerLength-.083),onSteerAxis(steerLength-.016),.036,steerCap,.18);
- ball(armTip,.049,steerCap,.24);
- pin(armTip,.021,.109,steerSteel);
- // Fixed barrel. Wheel travel translates the steel piston rod and internal piston only.
- const x=.157,z=.064,lo=1.387+b,hi=2.019+b, yp=1.725+dy;
- cyl([x,hi-.045,z],[x,2.195+b,z],.102,colors.dark);
- cyl([x,hi-.026,z],[x,hi+.028,z],.154,colors.body);
- cyl([x,lo-.045,z],[x,lo+.024,z],.155,colors.guide);
- cyl([x,lo-.086,z],[x,lo-.044,z],.087,colors.dark);
- cyl([x,joint[1],z],[x,yp,z],.055,colors.metal,.31);
- cyl([x,yp-.022,z],[x,yp+.022,z],.109,colors.metal,.20);
- const p=press(distance,d),pressure={...classifyPressures(p),strokeSpeedMMps:p.velocity,axis:[0,-1,0]};
+ cyl(gland,path(armTip,steerAxis,-.043),.025,steerSteel,.42);
+ cyl(path(armTip,steerAxis,-.072),path(armTip,steerAxis,-.028),.037,steerCap,.21);
+ ball(armTip,.043,steerCap,.21);
+ cyl(add(armTip,[0,-.053,0]),add(armTip,[0,.053,0]),.022,steerSteel,.21);
+ // Section drawn along the same axis as both joints, piston, tube and gland.
+ const C=u=>path(top,axis,u),q=len-STRUT_ROD,p=press(distance,d),pressure={...classifyPressures(p),strokeSpeedMMps:p.velocity,axis};
  const cr=pressure.cap.color,br=pressure.rod.color;
+ cyl(C(.031),C(.133),.087,colors.dark,.18);
+ cyl(C(.098),C(.150),.148,colors.guide,.19);
+ cyl(C(STRUT_GLAND-.021),C(STRUT_GLAND+.028),.155,colors.guide,.21);
+ cyl(C(STRUT_GLAND+.023),C(STRUT_GLAND+.057),.089,colors.dark,.19);
+ cyl(C(q),C(len-.022),.052,colors.metal,.49);
+ cyl(C(len-.067),C(len-.026),.075,colors.dark,.19);
  if(state.cutaway){
-   gl.depthMask(false);
-   gl.enable(gl.CULL_FACE);
-   cyl([x,lo+.024,z],[x,yp-.021,z],.125,br,.08,openTube,.88,1);
-   cyl([x,yp+.021,z],[x,hi-.024,z],.125,cr,.08,openTube,.88,1);
-   cyl([x,lo+.02,z],[x,hi-.02,z],.139,rgb('aec1c8'),.08,openTube,.085);
-   gl.disable(gl.CULL_FACE);
-   gl.depthMask(true);
-   // One visible lengthwise barrel rib and paired end rings frame the transparent chambers.
-   cyl([x+.128,lo+.024,z-.036],[x+.128,hi-.024,z-.036],.017,colors.body);
- }else{
-   cyl([x,lo+.02,z],[x,hi-.02,z],.139,colors.body,.20);
+  axial(C(STRUT_CAP),C(STRUT_GLAND-.010),STRUT_WALL,wallWindow,colors.sleeve,eye,.25);
+  axial(C(STRUT_CAP+.008),C(q-STRUT_PISTON_HALF-.001),STRUT_BORE,capWindow,cr,eye,.09,1);
+  axial(C(q+STRUT_PISTON_HALF+.001),C(STRUT_GLAND-.016),STRUT_BORE,rodWindow,br,eye,.09,1);
+  axial(C(q-.012),C(q+.012),STRUT_BORE,capWindow,colors.guide,eye,.24);
+ }else cyl(C(STRUT_CAP),C(STRUT_GLAND-.010),STRUT_WALL,colors.sleeve,.29);
+ for(const [at,ink] of [[STRUT_CAP+.055,cr],[STRUT_GLAND-.066,br]]){
+  const e=unit(cross([0,0,1],axis)),mid=C(at);
+  cyl(path(mid,e,.126),path(mid,e,.163),.022,colors.dark,.19);
+  cyl(path(mid,e,.157),path(mid,e,.175),.019,colors.guide,.23);
+  if(state.cutaway)cyl(path(mid,e,.174),path(mid,e,.179),.012,ink,.07,tube,1,1);
  }
- cyl([x+.130,hi-.088,z],[x+.187,hi-.088,z],.022,state.cutaway?cr:colors.guide,.07,tube,1,state.cutaway?1:0);
- cyl([x+.130,lo+.089,z],[x+.187,lo+.089,z],.022,state.cutaway?br:colors.guide,.07,tube,1,state.cutaway?1:0);
- labels([.32,2.17+b,.15],[x+.03,1.62+b,z+.13],onSteerAxis(.33),[-1.21,surface(BUMP)+.028,BUMP-distance],[-1.21,surface(DIP)+.030,DIP-distance]);
- over={angle:state.steer,travel:state.travel,wheelPivot:kpin,wheelCenter:tyreCenter,rodLower:joint,pistonY:yp,barrelCenter:[x,(lo+hi)/2,z],tieRodStart:rack,tieRodEnd:armTip,width:w,height:h,
+ const mid=C(.365), steerNote=onSteerAxis(.33);
+ labels([.506,2.210+b,.202],mid,steerNote,[false,tyreOccludes(eye,mid,P,d),tyreOccludes(eye,steerNote,P,d)]);
+ over={angle:state.steer,travel:state.travel,wheelPivot:kpin,wheelCenter:tyreCenter,rodLower:joint,pistonY:P.piston[1],barrelCenter:C((STRUT_CAP+STRUT_GLAND)*.5),tieRodStart:rack,tieRodEnd:armTip,width:w,height:h,
+   arm:{innerPins,outerPin:lower,linkLengthsM:innerPins.map(x=>Math.hypot(...sub(x,lower))),pivotRadiusM:ARM_RADIUS,swingRad:P.swing,lateralShiftM:dx},
+   strut:{topPin:top,lowerPin:joint,piston:P.piston,gland:P.gland,axis,lengthM:len,insertedM:STRUT_GLAND-q,exposedM:len-STRUT_GLAND,capLengthM:q-STRUT_PISTON_HALF-STRUT_CAP,rodLengthM:STRUT_GLAND-q-STRUT_PISTON_HALF},
    steeringCylinder:{chassisPin:rack,armPin:armTip,rodEnd:armTip,axis:steerAxis,gland,piston:steerPiston,lengthM:steerLength,strokeMM:(steerLength-STEER_NEUTRAL)*1000,rodExposedM:steerLength-STEER_BARREL,insertedM:STEER_BARREL+STEER_ROD-steerLength,barrelLengthM:STEER_BARREL},
-   roadDistance:distance, roadProfileAtStationMM:elevation(distance)*1000,contactRoadDeltaMM:(c.roadAt-ROAD_LEVEL)*1000, roadContactWorld:[c.contactX,c.roadAt,c.contactZ],
-   contactGapMM:(y+c.vertexY-c.roadAt)*1000,wheelSpinRadians:c.spin, chassisShiftMM:b*1000,strokeDeltaMM:(b-dy)*1000,strokeLengthM:(2.195+b)-joint[1],platformTopY:BENCH_TOP+b,platformErrorMM:b*1000,pressure};
+   roadDistance:distance,roadProfileAtStationMM:elevation(distance)*1000,contactRoadDeltaMM:(c.roadAt-ROAD_LEVEL)*1000,roadContactWorld:[c.contactX+dx,c.roadAt,c.contactZ],
+   contactGapMM:(y+c.vertexY-c.roadAt)*1000,wheelSpinRadians:c.spin,chassisShiftMM:b*1000,strokeDeltaMM:(len-STRUT_NEUTRAL)*1000,strokeLengthM:len,platformTopY:BENCH_TOP+b,platformErrorMM:b*1000,pressure};
  controls();
 }
 let marks=true;
 const names=['tagTop','tagStrut','tagSteer'], lines=Array.from($('leaders').children);
-function labels(...p){
+function labels(a,b,c,hidden){
+ const p=[a,b,c];
  const w=canvas.clientWidth,h=canvas.clientHeight,small=w<620;
  const pts=p.slice(0,3).map(v=>{const a=point(projection,v);return [(a[0]/a[3]+1)*.5*w,(1-a[1]/a[3])*.5*h,a[3]]});
  const boxes=[];
  names.forEach((id,i)=>{
   const label=$(id),g=lines[i],[x,y,front]=pts[i];
   const hide=()=>{label.hidden=true;g.style.display='none'};
-  if(!marks||x<8||x>w-8||y<15||y>h-20||front<0){hide();return}
+  if(!marks||hidden[i]||x<8||x>w-8||y<15||y>h-20||front<0){hide();return}
   label.hidden=false;
   const lw=label.offsetWidth,lh=label.offsetHeight,pm=i===0?-1:1;
   const gap=clamp(w*(i===0?.215:i===1?.192:.118),small?36:58,212);
@@ -367,6 +420,7 @@ new ResizeObserver(()=>dirty=true).observe(scene);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='corner:pause')stop();});
 window.cornerPressureDebug=(cap,rod)=>classifyPressures({cap,rod});
+window.cornerPoseDebug=(distance,steer,hold=true)=>poseAt(distance,deg(steer),hold);
 window.cornerDebug=()=>({state:{...state},model:over,cad:Object.fromEntries(Object.entries(window.CORNER_WHEEL).map(([k,v])=>[k,{name:v.name,triangles:v.triangles}]))});
 function reportHeight(){
  if(window.parent!==window)window.parent.postMessage({type:'studio:height',height:document.querySelector('main').getBoundingClientRect().height},'*');
