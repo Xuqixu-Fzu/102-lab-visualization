@@ -62,7 +62,7 @@ function trace(i,draw=true){
   $('comboMM').textContent=suspended.roadMm.toFixed(2);
   $('comboRigState').textContent=phase(suspended.roadVelocity)+' · 悬架缸 '+phase(suspended.midVelocity)+' '+mm(suspended.midRelMm)+' · 负载缸中位';
  }
- // The actual pairs are drawn in the cutaway comparison, never assigned to piston ends.
+ // Actual sensor pressures are shown in labeled readouts only; the physical chambers are not mapped.
  // Mount card values only when the panel is visible, but also fill its initial/seek values.
  if($('comboReadDrawer').open||!playing){
   const p=CADRenderer.pressureDisplay;
@@ -154,7 +154,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 window.combinedController={enter,pause,chooseRig,viewTo};
 window.combinedInspect=()=>({ready:Boolean(renderer&&parts),index,playing,preset,rig,speed,sourceParts:parts?.parts,turnTriangles:renderer?.triangleCount,last,
  movement:last?CADRenderer.suspensionPose(last.suspension):null,
- pressureSections:renderer?.sections(),steeringProbes:renderer?.steeringProbes(),
+ pressureSections:renderer?.sections(),steeringProbes:renderer?.steeringProbes(),steeringChambers:renderer?.steeringChambers(),
  steeringCutaway:last?CADRenderer.cutawaySections(last.steering.alpha,last.steering.beta):null,
  cameraCount:1,camera:renderer?.combinedViewInfo(),canvasCount:document.querySelectorAll('#combinedPage .scene canvas').length});
 showOil.checked=search.get('oil')!=='0';$('comboRecord').value=record;$('comboSpeed').value=String(speed);

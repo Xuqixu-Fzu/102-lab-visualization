@@ -98,11 +98,11 @@
   </div>
   <div class="recordMarkers">
    <svg class="recordLines" aria-hidden="true"><path id="spLeader" hidden></path><path id="sphLeader" hidden></path></svg>
-   <div id="comboSpLabel" class="recPressure" title="两侧转向缸的透明筒内均显示实测 sp1 / sp2；两路为测点对比，不对应实际腔位" hidden><small>转向互联油路 · bar</small><div class="rpValues"><span>sp1 <b>—</b></span><span>sp2 <b>—</b></span></div></div>
-   <div id="comboSphLabel" class="recPressure" title="横拉杆缸透明筒内显示实测 sph1 / sph2；两路为测点对比，不对应实际腔位" hidden><small>横拉杆缸 · bar</small><div class="rpValues"><span>sph1 <b>—</b></span><span>sph2 <b>—</b></span></div></div>
+   <div id="comboSpLabel" class="recPressure" title="实测 sp1 / sp2 是两侧助力缸共用的互联油路；实物腔位待标定" hidden><small>转向互联油路 · bar</small><div class="rpValues"><span>sp1 <b>—</b></span><span>sp2 <b>—</b></span></div></div>
+   <div id="comboSphLabel" class="recPressure" title="实测 sph1 / sph2 是横拉杆两路压力；实物腔位待标定" hidden><small>横拉杆缸 · bar</small><div class="rpValues"><span>sph1 <b>—</b></span><span>sph2 <b>—</b></span></div></div>
   </div>
-  <span id="steerOilNote" class="steerOilNote" hidden>转向 · 透明缸壁 · 测点对比（腔位待标定）</span>
-  <div class="rigPills"><span id="comboTagSteer" title="转向缸透明内视只显示实测油路对比，不代表实物腔位">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
+  <span id="steerOilNote" class="steerOilNote" hidden>转向 · 透明满液示意 · 实测压力见测点</span>
+  <div class="rigPills"><span id="comboTagSteer" title="转向缸内油体按 CAD 结构显示，油色不代表实测腔压">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
  <div class="overviewControls">
@@ -121,7 +121,7 @@
  <div id="comboLinkFallback" class="frameFallback" hidden><label for="comboLinkField">当前帧链接</label><input id="comboLinkField" type="text" readonly spellcheck="false" autocapitalize="off" autocomplete="off"></div>
  <div class="comboReadings overviewReadings">
   <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><div class="frameTimes"><span>浏览时刻 <b id="comboReadClock">—</b></span><span>原记录时间 <b id="comboSourceClock">—</b></span><span id="comboSourceRow" title="只计数据样本，不含 CSV 表头">—</span></div><p id="comboSourceWarning" class="frameWarning" role="status" hidden></p><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
-   <p class="overviewNeutral">透明缸筒内的两段油色用于对照两个实测测点，不表示实际腔位。两侧助力缸都使用同一组互联测点。</p>
+   <p class="overviewNeutral">转向缸内始终显示同一中性油色。测点卡按原始压力着色，尚未对应到实际腔位。两侧助力缸共用互联测点。</p>
    <div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div>
   </section>
   <section class="comboRead" aria-label="悬架合成演示读数"><div class="overviewReadHead"><b id="comboRigReadTitle">悬架 · 三缸演示</b><span>非实测</span></div>
@@ -137,8 +137,8 @@
    </div>
   </section>
  </div>
- <div class="comboPressureLegend"><div class="pressureTones" aria-label="油色按绝对压力由浅到深，范围 0 到 110 bar"><i class="inkRamp"></i><div class="pressureToneKeys"><span>0</span><span>55</span><span>110 bar</span></div></div><div class="comboAbsScale"><b>绝对油色</b>：浅麦至深蜂蜜 · 小条量程 0–<span data-pmax>55 bar</span>。</div></div>
- <p class="overviewBoundary">浅深表示绝对压力，高低文字按同组原始读数比较。转向油色与数值来自同一原始样本；悬架油色使用 0.09 s 显示过渡，数值不变。油液光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
+ <div class="comboPressureLegend"><div class="pressureTones" aria-label="测点卡和悬架油液的绝对压力色标，0 到 110 bar"><i class="inkRamp"></i><div class="pressureToneKeys"><span>0</span><span>55</span><span>110 bar</span></div></div><div class="comboAbsScale"><b>绝对压力色标</b>：浅麦至深蜂蜜 · 小条量程 0–<span data-pmax>55 bar</span>。</div></div>
+ <p class="overviewBoundary">浅深表示绝对压力，高低文字按同组原始读数比较。转向测点色标和数值取同一原始样本；缸内中性油色不编码压力。悬架油色使用 0.09 s 显示过渡，数值不变。油液光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
 </details>
 </main>
 <main id="cornerPage">
@@ -184,7 +184,7 @@
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
    await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
-   await load('app/combined.js?v=glass12');
+   await load('app/combined.js?v=fullbore13');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -194,6 +194,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=oil10"></script><script src="app/renderer.js?v=glass12"></script><script src="app/suspension.js?v=oil10"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=oil10"></script><script src="app/renderer.js?v=fullbore13"></script><script src="app/suspension.js?v=oil10"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

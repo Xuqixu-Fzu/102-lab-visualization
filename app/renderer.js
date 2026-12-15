@@ -20,12 +20,13 @@ function pose(a,b){
  joints:[...cj,...tj2],strokes:cj.map((v,i)=>Math.hypot(...sub(v,bases[i]))-Math.hypot(...sub(wj[i],bases[i])))};
 }
 
-/* Section positions inferred from the CAD envelope and rod mesh; this is
-   display geometry, not a measured chamber ID or piston-stroke calibration. */
+/* Circle centres recovered from the original barrel STL section vertices (metres).
+   Piston faces are projected from the original rod STL along the corresponding bore axis.
+   Geometry is a CAD-based view, not a measured stroke or a pressure-to-chamber calibration. */
 const sections=[
- {g:'lBody',axis0:bases[0],axis1:wj[0],lo:.111,hi:.452,piston:.273,r:.036,y:.01941,pair:0},
- {g:'rBody',axis0:bases[1],axis1:wj[1],lo:.111,hi:.452,piston:.2645,r:.036,y:.01941,pair:0},
- {g:'tie',axis0:tj[0],axis1:tj[1],lo:.674,hi:1.187,piston:.925,r:.078,y:.02441,pair:2}
+ {g:'lBody',rod:'lPiston',from:[-.39317230,.01941215,-.15334694],to:[-.72195190,.01941215,-.18170121],faces:[.15430,.17930],bore:.036,shell:.045,rodR:[0,.020],pair:0},
+ {g:'rBody',rod:'rPiston',from:[ .39316115,.01941215,-.15347630],to:[ .72190970,.01941215,-.18219036],faces:[.14580,.17080],bore:.036,shell:.045,rodR:[0,.020],pair:0},
+ {g:'tie',rod:'lTie',from:[-.26500002,.02441215,-.30140138],to:[.26500002,.02441215,-.30140138],faces:[.255,.275],bore:.050,shell:.0625,rodR:[.032,.032],pair:2}
 ];
 
 const fullScale=55, ink=window.PressureInk, clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -63,71 +64,44 @@ const pressureDisplay={
 
 function cutawayStates(p){return [...mapPair(p[0],p[1]),...mapPair(p[2],p[3])];}
 function tieLengthDelta(a,b){const x=around(tj[0],axes[0],a*rad),y=around(tj[1],axes[1],b*rad);return Math.hypot(...sub(y,x))-Math.hypot(...sub(tj[1],tj[0]));}
-function cutawaySections(a,b){
- // REC pressure channels are paired as recorded, but no validated line-to-CAD chamber map exists.
- // Never assign a measured colour by piston travel or fill each physical end from column order.
- const st=pose(a,b), neutral=ink.entry('unmapped',null);
- return sections.map((q,i)=>{
-  const shift=i<2?st.strokes[i]:(Math.hypot(...sub(tj[1],tj[0]))-Math.hypot(...sub(st.joints[3],st.joints[2])))*.5;
-  return {piece:q.g,lo:q.lo,divider:clamp(q.piston+shift,q.lo+.050,q.hi-.050),hi:q.hi,a:neutral,b:neutral,pressureMapped:false};
+const steel=[.49,.57,.62], neutralOil=[.76,.67,.49];
+function steeringFrame(q,look=[0,1,0]){
+ const axis=nrm(sub(q.to,q.from)),frontVector=sub(look,mult(axis,dot(look,axis)));
+ const front=Math.hypot(...frontVector)>.0001?nrm(frontVector):[0,1,0];
+ return {axis,origin:q.from,front,side:nrm(cross(axis,front)),length:Math.hypot(...sub(q.to,q.from))};
+}
+function filledBores(st){
+ const uniform=ink.css(neutralOil);
+ return sections.map(q=>{
+  const frame=steeringFrame(q),axis2=[frame.axis[0],frame.axis[2]], barrel=st[q.g],rod=st[q.rod];
+  const d=rot(sub(rod.s,barrel.s),-barrel.a),shift=dot(axis2,d),nominalLo=q.faces[0]+shift,nominalHi=q.faces[1]+shift;
+  const thickness=q.faces[1]-q.faces[0],lo=clamp(nominalLo,.003,frame.length-thickness-.003),hi=lo+thickness;
+  const outer=q.bore-.00018,near=0,far=frame.length;
+  const make=(start,end,shaft)=>{
+   const inner=shaft?shaft+.00015:0,L=end-start;
+   return {start,end,inner,outer,shape:shaft?'annular':'full',volumeM3:Math.PI*(outer**2-inner**2)*L};
+  };
+  return {piece:q.g,frame,rodPiece:q.rod,boreRadius:q.bore,shellRadius:q.shell,piston:[lo,hi],nominalPiston:[nominalLo,nominalHi],modelStroke:shift,pistonClamped:lo!==nominalLo,
+   chambers:[make(near,lo,q.rodR[0]),make(hi,far,q.rodR[1])],materialCss:uniform,pressureMapped:false};
  });
 }
-const steel=[.49,.57,.62];
-// Compare two recorded oil pressures in the same axial span, around (not on) the rod.
- // The curved samples form a deliberately symmetric inset; neither is the physical piston chamber.
-function makeOilCell(frame,cell){
- const {axis,origin,front,side}=frame, {center,halfLength,outerRadius,innerRadius,theta}=cell;
- const axialSteps=11,arcs=9,out=[],mid=(innerRadius+outerRadius)*.5,depth=(outerRadius-innerRadius)*.5;
- const loc=(u,t,outer)=>{
-  const k=.045+.955*Math.sin(Math.PI*u)**.56,angular=theta+k*.445*t;
-  const radial=plus(mult(front,Math.cos(angular)),mult(side,Math.sin(angular)));
-  const d=center+(2*u-1)*halfLength,r=mid+(outer?1:-1)*depth*k;
-  const n=nrm(plus(mult(radial,outer?1:-1),mult(axis,(2*u-1)*Math.pow(Math.abs(2*u-1),3)*.82)));
-  return {point:plus(plus(origin,mult(axis,d)),mult(radial,r)),n};
- };
- const tri=(a,b,c,n)=>out.push(...a.point,...(n||a.n),...b.point,...(n||b.n),...c.point,...(n||c.n));
- const quad=(a,b,c,d,n)=>{tri(a,b,c,n);tri(a,c,d,n);};
- for(let i=0;i<axialSteps;i++){
-  const a=i/axialSteps,b=(i+1)/axialSteps;
-  for(let j=0;j<arcs;j++){
-   const s=2*j/arcs-1,t=2*(j+1)/arcs-1;
-   const p=loc(a,s,true),q=loc(a,t,true),v=loc(b,t,true),w=loc(b,s,true),
-         x=loc(a,s,false),y=loc(a,t,false),z=loc(b,t,false),h=loc(b,s,false);
-   quad(p,q,v,w);quad(x,h,z,y);
-   if(j===0)quad(x,p,w,h,mult(side,-1));
-   if(j===arcs-1)quad(q,y,z,v,side);
-   if(i===0)quad(x,y,q,p,mult(axis,-1));
-   if(i===axialSteps-1)quad(w,v,z,h,axis);
+function cutawaySections(a,b){return filledBores(pose(a,b));}
+function coaxMesh(frame,lo,hi,outer,inner=0,caps=true){
+ const {axis,origin,front,side}=frame,out=[],N=64;
+ const normal=t=>plus(mult(front,Math.cos(t)),mult(side,Math.sin(t)));
+ const at=(d,r,n)=>plus(plus(origin,mult(axis,d)),mult(n,r));
+ const tri=(a,b,c,n,m,k)=>out.push(...a,...n,...b,...m,...c,...k);
+ const quad=(a,b,c,d,n)=>{tri(a,b,c,n,n,n);tri(a,c,d,n,n,n);};
+ for(let i=0;i<N;i++){
+  const n=normal(2*Math.PI*i/N),m=normal(2*Math.PI*(i+1)/N),p=at(lo,outer,n),q=at(lo,outer,m),s=at(hi,outer,n),t=at(hi,outer,m);
+  tri(p,q,t,n,m,m);tri(p,t,s,n,m,n);
+  if(caps){
+   const a=at(lo,inner,n),b=at(lo,inner,m),c=at(hi,inner,n),d=at(hi,inner,m);
+   quad(p,q,b,a,mult(axis,-1));quad(s,t,d,c,axis);
+   if(inner){const u=mult(n,-1),v=mult(m,-1);tri(a,d,b,u,v,v);tri(a,c,d,u,u,v);}
   }
  }
  return new Float32Array(out);
-}
-const opticallyCurved=new Map();
-function oilCell(frame,cell){
- const {axis,origin,front,side}=frame,key=Object.values(cell).join('|');
- if(!opticallyCurved.has(key))opticallyCurved.set(key,makeOilCell({axis:[1,0,0],front:[0,1,0],side:[0,0,1],origin:[0,0,0]},cell));
- const v=opticallyCurved.get(key),out=new Float32Array(v.length);
- for(let i=0;i<v.length;i+=6)for(let j=0;j<3;j++){
-  out[i+j]=origin[j]+axis[j]*v[i]+front[j]*v[i+1]+side[j]*v[i+2];
-  out[i+3+j]=axis[j]*v[i+3]+front[j]*v[i+4]+side[j]*v[i+5];
- }
- return out;
-}
-function glassSleeve(q,frame){
- const {axis,origin,front,side}=frame;
- const radius=q.r*(q.pair===0?1.22:1.18),lo=q.lo+.011,hi=q.hi-.011,facets=42,out=[];
- const normal=t=>plus(mult(front,Math.cos(t)),mult(side,Math.sin(t)));
- const point=(d,n)=>plus(plus(origin,mult(axis,d)),mult(n,radius));
- for(let i=0;i<facets;i++){
-  const a=normal(Math.PI*2*i/facets),b=normal(Math.PI*2*(i+1)/facets),p=point(lo,a),q=point(lo,b),v=point(hi,b),w=point(hi,a);
-  out.push(...p,...a,...q,...b,...v,...b,...p,...a,...v,...b,...w,...a);
- }
- return new Float32Array(out);
-}
-function steeringFrame(q,look){
- const axis=nrm([q.axis1[0]-q.axis0[0],0,q.axis1[1]-q.axis0[1]]), origin=[q.axis0[0],q.y,q.axis0[1]], view=sub(look,mult(axis,dot(look,axis)));
- const front=Math.hypot(...view)>.0001?nrm(view):[0,1,0],side=nrm(cross(axis,front));
- return {axis,origin,front,side};
 }
 const palette={tire:[.113,.135,.155],hub:[.67,.71,.72],steel:[.64,.69,.71],rod:[.60,.68,.72],pressure:[.30,.44,.51],base:[.78,.75,.69],grid:[.23,.32,.37]};
 // Original 90° heading relation with additional side clearance along the steering-axle direction.
@@ -256,7 +230,7 @@ function create(canvas,option={}){
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,
  'attribute vec3 p,n; uniform vec3 right,up,eye,center,rigOffset; uniform vec2 sc,rot,pivot,shift,rigSpin,partRoll,partPivot; uniform float farD,shiftY,rigFlip; varying vec3 nor,local; void main(){local=p;vec2 xy=p.xy-partPivot; vec2 pxy=vec2(partRoll.x*xy.x-partRoll.y*xy.y,partRoll.y*xy.x+partRoll.x*xy.y)+partPivot;vec3 pp=vec3(pxy,p.z);vec2 nn0=vec2(partRoll.x*n.x-partRoll.y*n.y,partRoll.y*n.x+partRoll.x*n.y);vec3 nn=vec3(nn0,n.z);vec2 xz=pp.xz-pivot; vec2 xz2=vec2(rot.x*xz.x-rot.y*xz.y,rot.y*xz.x+rot.x*xz.y)+pivot+shift; xz2.y*=rigFlip;vec2 world=vec2(rigSpin.x*xz2.x-rigSpin.y*xz2.y,rigSpin.y*xz2.x+rigSpin.x*xz2.y); vec3 q=vec3(world.x,pp.y+shiftY,world.y)+rigOffset-center; vec2 localN=vec2(rot.x*nn.x-rot.y*nn.z,rot.y*nn.x+rot.x*nn.z); localN.y*=rigFlip;nor=vec3(rigSpin.x*localN.x-rigSpin.y*localN.y,nn.y,rigSpin.y*localN.x+rigSpin.x*localN.y); gl_Position=vec4(dot(right,q)*sc.x,dot(up,q)*sc.y,-dot(eye,q)/farD,1.0);}'));
  gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,
- 'precision mediump float; uniform vec3 tint; uniform highp vec3 eye; uniform float plain,opacity,fluid,oilTime; uniform vec3 cutAxis,cutOrigin,cutFront,oilAxis,oilAcross,oilOrigin; uniform vec4 cutRange; uniform vec2 oilExtent; varying vec3 nor,local; '+ink.oilGLSL+' void main(){if(cutRange.w>.5){vec3 dl=local-cutOrigin;float t=dot(dl,cutAxis);bool barrel=t>cutRange.x && t<cutRange.y;vec3 radial=dl-t*cutAxis;if(cutRange.w>2.5){if(!barrel)discard;}else if(cutRange.w>1.5){if(barrel)discard;}else if(barrel && dot(radial,cutFront)>cutRange.z*length(radial))discard;} float z=length(nor);vec3 n=normalize(nor+vec3(.0001));vec3 light=normalize(vec3(-.48,.81,.47));float sky=max(0.,dot(n,light));float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);float gloss=pow(max(dot(n,normalize(light+eye)),0.),24.);float shade=.46+.54*sky+.29*max(0.,dot(n,normalize(vec3(.65,.45,-.72))));vec3 c=tint*shade+(edge*.09+gloss*.11)*vec3(.76,.89,1.0);float alpha=opacity;if(fluid>1.5){c=tint*(.80+.16*sky)+.065*gloss;alpha*=.32+.57*edge+.12*gloss;}else if(fluid>.5){vec3 v=local-oilOrigin;float ax=dot(v,oilAxis),side=dot(v,oilAcross)*oilExtent.x;float depth=smoothstep(.21,1.,length(vec2(side,ax*oilExtent.y)))*step(.001,oilExtent.y);c=oilMaterial(tint,n,eye,ax,oilTime,side,depth);}if(plain>.5||z<.01)c=tint;gl_FragColor=vec4(c,alpha);}'));
+ 'precision mediump float; uniform vec3 tint; uniform highp vec3 eye; uniform float plain,opacity,fluid,oilTime; uniform vec3 cutAxis,cutOrigin,cutFront,oilAxis,oilAcross,oilOrigin; uniform vec4 cutRange; uniform vec2 oilExtent; varying vec3 nor,local; '+ink.oilGLSL+' void main(){if(cutRange.w>.5){vec3 dl=local-cutOrigin;float t=dot(dl,cutAxis);bool barrel=t>cutRange.x && t<cutRange.y;vec3 radial=dl-t*cutAxis;if(cutRange.w>2.5){if(!barrel)discard;}else if(cutRange.w>1.5){if(barrel)discard;}else if(barrel && dot(radial,cutFront)>cutRange.z*length(radial))discard;} float z=length(nor);vec3 n=normalize(nor+vec3(.0001));vec3 light=normalize(vec3(-.48,.81,.47));float sky=max(0.,dot(n,light));float edge=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);float gloss=pow(max(dot(n,normalize(light+eye)),0.),24.);float shade=.46+.54*sky+.29*max(0.,dot(n,normalize(vec3(.65,.45,-.72))));vec3 c=tint*shade+(edge*.09+gloss*.11)*vec3(.76,.89,1.0);float alpha=opacity;if(fluid>2.5){if(dot(n,eye)<-.045)discard;vec3 v=local-oilOrigin;float ax=dot(v,oilAxis),side=dot(v,oilAcross)*oilExtent.x;c=oilMaterial(tint,n,eye,ax,oilTime,side,0.);alpha*=.70+.22*sqrt(abs(dot(n,eye)));}else if(fluid>1.5){c=tint*(.80+.16*sky)+.065*gloss;alpha*=.32+.57*edge+.12*gloss;}else if(fluid>.5){vec3 v=local-oilOrigin;float ax=dot(v,oilAxis),side=dot(v,oilAcross)*oilExtent.x;float depth=smoothstep(.21,1.,length(vec2(side,ax*oilExtent.y)))*step(.001,oilExtent.y);c=oilMaterial(tint,n,eye,ax,oilTime,side,depth);}if(plain>.5||z<.01)c=tint;gl_FragColor=vec4(c,alpha);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);
  const attrib=['p','n'].map(x=>gl.getAttribLocation(prog,x)), u={}; for(const x of ['right','up','eye','center','sc','rot','pivot','shift','farD','tint','plain','opacity','fluid','shiftY','rigOffset','rigSpin','rigFlip','partRoll','partPivot','cutAxis','cutOrigin','cutFront','cutRange','oilAxis','oilAcross','oilOrigin','oilExtent','oilTime'])u[x]=gl.getUniformLocation(prog,x);
@@ -266,7 +240,7 @@ function create(canvas,option={}){
  let supportMeshes=[],supportBounds=null;
  let suspGrounding=0;
  let suspConfig=null,suspBounds=null,suspDividers={},suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
- let combinedPreset='isometric',lastProbe=[],showOil=true,customized=false,lastFit=null;
+ let combinedPreset='isometric',lastProbe=[],lastBores=[],showOil=true,customized=false,lastFit=null;
  let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null],0], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
@@ -333,7 +307,7 @@ function create(canvas,option={}){
    let headY=null;
    for(const [i,label] of option.steerLabels.entries()){
     label.hidden=!open;if(!open)continue;
-    const r=sections[i===0?1:2], e=nrm(sub(r.axis1,r.axis0)),at=plus(r.axis0,mult(e,(r.lo+r.hi)*.5)),u=ps[r.g],xz=plus(around(at,u.p,u.a),u.s),[x,y]=projectWorld(wSteer([xz[0],r.y+.085,xz[1]]));
+    const r=sections[i===0?1:2],at=mult(plus(r.from,r.to),.5),u=ps[r.g],xz=plus(around([at[0],at[2]],u.p,u.a),u.s),[x,y]=projectWorld(wSteer([xz[0],at[1]+.085,xz[1]]));
     const w=canvas.clientWidth,h=canvas.clientHeight,small=w<650,bw=label.offsetWidth,bh=label.offsetHeight;
     if(steerOnly){
      // Keep both sensor groups out of the model even on a phone; the names provide attribution.
@@ -377,7 +351,7 @@ function create(canvas,option={}){
 
 
   function drawSection(v,group,col,fluid,section,time=0,opacity=1){
-   if(fluid===true||fluid===1){
+   if(fluid===true||fluid===1||fluid===3){
     const {axis,origin,radius,side,halfLength}=section;
     const screenSide=side??nrm(cross(axis,e));
     gl.uniform3fv(u.oilAxis,axis);gl.uniform3fv(u.oilAcross,screenSide);gl.uniform3fv(u.oilOrigin,origin);
@@ -431,7 +405,7 @@ function create(canvas,option={}){
   if(active===suspensionStatic){renderSuspensionScene();return;}
   if(active!=='dynamic'&&!both){which.forEach(m=>one(m));return;}
   if(both){
-   if(focus){lastProbe=[];markSteering(false);option.combinedLabels?.forEach(label=>label.hidden=true);rigOffset=suspLayout;rotRig=[1,0];one(focusFloor,true,[.19,.25,.29]);renderSuspensionScene();return;}
+   if(focus){lastProbe=[];lastBores=[];markSteering(false);option.combinedLabels?.forEach(label=>label.hidden=true);rigOffset=suspLayout;rotRig=[1,0];one(focusFloor,true,[.19,.25,.29]);renderSuspensionScene();return;}
    if(steerOnly){
     rigOffset=[steerLayout[0],0,steerLayout[2]];one(steerFocusFloor,true,[.23,.32,.37]);
     marks?.forEach(label=>label.hidden=true);
@@ -439,14 +413,19 @@ function create(canvas,option={}){
    rigOffset=steerLayout;rotRig=rotSteer;rigFlip=-1;
    supportMeshes.forEach(m=>one(m));
   }else one(grid,true);
-  // The original CAD barrel is drawn twice with disjoint axial masks:
-  // opaque ends and a continuous transparent tube, never discrete drilled holes.
-  const lookLocal=[rotRig[0]*e[0]+rotRig[1]*e[2],rigFlip*(-rotRig[1]*e[0]+rotRig[0]*e[2])], glazing=new Map();
-  lastProbe=[];
-  if(showOil&&(both||active==='dynamic'))for(const q of sections){
-   const v=ps[q.g],xz=rot(lookLocal,-v.a),frame=steeringFrame(q,[xz[0],e[1],xz[1]]);
-   const cut={...frame,range:[q.lo+.010,q.hi-.010,0,2]};
-   glazing.set(q.g,{q,frame,cut});
+  // Original steel ends & rod remain solid. Glass surrounds the original bore, not the pressure readouts.
+  const lookLocal=[rotRig[0]*e[0]+rotRig[1]*e[2],rigFlip*(-rotRig[1]*e[0]+rotRig[0]*e[2])],glazing=new Map();
+  lastProbe=[];lastBores=[];
+  for(const q of sections){
+   const names=q.pair===0?['sp1','sp2']:['sph1','sph2'];
+   for(const [i,v] of mapPair(p[q.pair],p[q.pair+1]).entries())lastProbe.push({piece:q.g,channel:names[i],bar:v.bar,role:v.role,css:v.css,mode:'readout-only',pressureMapped:false});
+  }
+  if(showOil&&(both||active==='dynamic')){
+   lastBores=filledBores(ps);
+   for(const q of sections){
+    const v=ps[q.g],xz=rot(lookLocal,-v.a),frame=steeringFrame(q,[xz[0],e[1],xz[1]]),cut={...frame,range:[0,frame.length,0,2]};
+    glazing.set(q.g,{q,frame,cut});
+   }
   }
   const glass=[];
   which.forEach(m=>{
@@ -454,19 +433,17 @@ function create(canvas,option={}){
    one(m,false,m.c==='pressure'?steel:null,1,0,false,null,sleeve?.cut);
    if(sleeve)glass.push({m,cut:sleeve.cut});
   });
-  for(const {q,frame} of glazing.values()){
-   const names=q.pair===0?['sp1','sp2']:['sph1','sph2'],values=mapPair(p[q.pair],p[q.pair+1]);
-   for(let i=0;i<2;i++){
-    const v=values[i],cell={center:(q.lo+q.hi)*.5,halfLength:(q.hi-q.lo)*.252,outerRadius:q.r*.90,innerRadius:q.r*.54,theta:i?.62:-.62};
-    const material=oilCell(frame,cell),sideOrigin=plus(frame.origin,mult(frame.axis,cell.center));
-    drawSection(material,q.g,v.tint,true,{...frame,origin:sideOrigin,radius:q.r*.97,halfLength:cell.halfLength},recordTime);
-    lastProbe.push({piece:q.g,channel:names[i],bar:v.bar,oilBar:v.oilBar,role:v.role,css:v.css,mode:'transparent-internal-oil',physicalChamber:false,radiusM:q.r,maxOilRadiusM:cell.outerRadius,centerM:cell.center,halfLength:cell.halfLength});
-   }
-  }
   if(glass.length){
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-   for(const {m,cut} of glass)one(m,false,[.54,.65,.71],.15,0,2,null,{...cut,range:[cut.range[0],cut.range[1],0,3]});
-   for(const {q,frame} of glazing.values())drawSection(glassSleeve(q,frame),q.g,[.59,.73,.80],2,null,0,.26);
+   for(const {piece,chambers} of lastBores){
+    const {frame,q}=glazing.get(piece);
+    for(const v of chambers){
+     drawSection(coaxMesh(frame,v.start,v.end,v.outer,v.inner),piece,neutralOil,3,{...frame,radius:q.bore},0,.70);
+    }
+   }
+   // The imported cylinder skin is transparent through its entire perimeter between the bore ends.
+   for(const {m,cut} of glass)one(m,false,[.54,.65,.71],.14,0,2,null,{...cut,range:[0,cut.range[1],0,3]});
+   for(const {q,frame} of glazing.values())drawSection(coaxMesh(frame,0,frame.length,q.shell,0,false),q.g,[.59,.73,.80],2,null,0,.20);
    gl.depthMask(true);gl.disable(gl.BLEND);
   }
   if(both){if(!steerOnly){rigOffset=suspLayout;rotRig=[1,0];rigFlip=1;renderSuspensionScene();}markSteering(true);rigCaptions();}
@@ -518,7 +495,7 @@ function create(canvas,option={}){
   suspFrame=demo;if(active===combinedScene)draw(alpha,beta,pressures,recordTime);
  }
 
- return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,showOil,customized,lastFit,visibleRigs:combinedPreset==='steering'?['steering']:combinedPreset==='suspension'?['suspension']:['steering','suspension'],hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
+ return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,showOil,customized,lastFit,visibleRigs:combinedPreset==='steering'?['steering']:combinedPreset==='suspension'?['suspension']:['steering','suspension'],hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),steeringChambers:()=>lastBores.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
 window.CADRenderer={create,decode,pose,heat,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);
