@@ -7,7 +7,7 @@
 <main>
 <section class="modelArea">
  <section class="scene" id="scene" aria-label="可旋转的三维机构和起伏路面">
-  <canvas id="view" tabindex="0" aria-label="单轮机构，拖动旋转，方向键旋转，加减键缩放"></canvas>
+  <canvas id="view" tabindex="0" aria-label="单轮机构，左键旋转、中键平移、滚轮缩放，方向键旋转、加减键缩放"></canvas>
   <div class="scene-top">
    <div class="sceneTitle"><div class="kicker">01 <i></i> VEHICLE CORNER</div><h1>车辆角单元</h1></div>
    <div class="camWrap">
@@ -27,7 +27,7 @@
   <div id="tagSteer" class="callout" title="A 为无杆腔，B 为有杆腔；压力为概念演示值"><b>转向缸 · 演示</b><small id="tagSteerStroke">—</small></div>
   <div class="scene-bottom">
    <div class="legend" aria-label="统一油色压力刻度，0 到 110 bar；油色由浅麦至深蜂蜜"><span title="播放或拖动路况查看悬架油色；改变转角查看转向油色">工况与油色 <i class="oilRamp" aria-hidden="true"></i> 0–110 bar</span><span class="lineKey">目标高度</span></div>
-   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
+   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>左键旋转 · 中键平移 · 滚轮缩放</div>
   </div>
   <noscript>请启用 JavaScript 查看三维模型。</noscript>
  </section>
@@ -86,8 +86,8 @@
 </aside>
 </main>
 <dialog id="notes"><form method="dialog"><h2>模型说明<button class="iconBtn" aria-label="关闭说明"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
-<p>拖动路面剖面或直接点选凸包、凹坑，对比「高度保持」和「固定缸长」。转向角可手动调节；自动转向只在播放时生效。</p>
+<p>三维视图支持左键旋转、按住鼠标滚轮拖动平移、滚轮滚动缩放。点击视角按钮恢复该预设。拖动路面剖面或直接点选凸包、凹坑，对比「高度保持」和「固定缸长」。转向角可手动调节；自动转向只在播放时生效。</p>
 <p>轮胎与轮毂取自原 CAD；车架、下摆臂和两支液压缸为概念机构。摆臂绕两内铰共轴转动、杆长不变，悬架缸沿实际两销连线伸缩。高度保持和固定缸长均为运动学对照，不代表车辆悬架拓扑或闭环控制。轮胎接触按低速刚轮计算，不模拟受载变形。</p>
 <p>「油缸透视」打开时，转向缸壁整段透明，悬架缸保留剖窗。两缸都只改变油色；金属活塞隔开无杆腔和有杆腔，有杆腔油液环绕活塞杆。转向 A 为无杆腔、B 为有杆腔。手动转角按偏离中位的回正负载示意分压，自动模式叠加沿路况正向的有限速度项；不是实测或控制求解。两缸与台架共用 0–110 bar 浅麦到深蜂蜜刻度。光纹不代表流量或流向。</p><p>摆臂带动悬架缸缩回时，下方有杆腔示意增压；伸出时，上方无杆腔示意增压。暂停或拖动进度显示所选位置的前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
-<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/corner.js?v=dual16"></script>
+<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/corner.js?v=piping23"></script>
 </body></html>

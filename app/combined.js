@@ -11,12 +11,18 @@ const sphereCamera=value=>{
  const [yaw,pitch,zoom]=token.map(Number);
  return Math.abs(yaw)<=Math.PI+.00001&&pitch>=.08&&pitch<=1.567&&zoom>=.45&&zoom<=2.8?{yaw,pitch,zoom}:null;
 };
+const cameraPan=value=>{
+ const parts=value?.split(',');if(parts?.length!==3||parts.some(x=>!/^[-]?\d{1,2}(\.\d{1,6})?$/.test(x)))return null;
+ const p=parts.map(Number);return Math.hypot(...p)<=8.00002?p:null;
+};
 const shareRoot='https://xuqixu-fzu.github.io/102-lab-visualization/';
 const initFrame=safeInteger(search.get('frame'),demo.rows-1),sampleHint=safeInteger(search.get('sample'),Math.max(inputs.ack.meta.count,inputs.crab.meta.count),1);
 let renderer=null,parts=null,loader=null,index=initFrame??0,record=search.get('record')==='crab'?'crab':'ack',rig=['5','five'].includes(search.get('rig'))?'five':'three',
  cache={},steering,duration=demo.duration,playing=false,begin=0,base=0,speed=['0.5','2'].includes(search.get('speed'))?Number(search.get('speed')):1,
  preset=sharedView?enumeratedView:search.get('tab')==='suspension'?'suspension':'isometric',last=null;
-let initialOrbit=sharedView?sphereCamera(search.get('cam')):null,checkSample=initFrame!==null&&sampleHint!==null;
+let initialOrbit=sharedView?sphereCamera(search.get('cam')):null;
+if(initialOrbit)initialOrbit.pan=cameraPan(search.get('pan'));
+let checkSample=initFrame!==null&&sampleHint!==null;
 const supplyUI=$('comboSupplyMonitor'),supplyToggle=$('comboSupply');
 const showOil=$('comboOil'),copyState=$('comboCopyState'),linkFallback=$('comboLinkFallback'),linkField=$('comboLinkField'),oilScale=$('comboSceneOilScale');
 function choose(k){
@@ -162,6 +168,7 @@ function frameLink(){
  if(cam?.customized){
   const yaw=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw));
   v.set('cam',[yaw,cam.pitch,cam.zoom].map(a=>a.toFixed(5)).join(','));
+  if(cam.pan?.some(x=>Math.abs(x)>.000009))v.set('pan',cam.pan.map(a=>a.toFixed(5)).join(','));
  }
  page.search=v.toString();return page.href;
 }
@@ -197,7 +204,7 @@ $('comboPlay').onclick=()=>{
  playing=true;begin=performance.now();base=demo.sampleAt(index,rig).t;
  $('comboPlay').setAttribute('aria-label','暂停');$('comboPlay').title='暂停';$('comboPlay').setAttribute('aria-pressed','true');requestAnimationFrame(step);
 };
-$('comboReset').onclick=()=>{pause();trace(0);};
+$('comboReset').onclick=()=>{pause();renderer?.resetPan();trace(0);};
 $('comboRecord').onchange=()=>{pause();$('comboSourceWarning').hidden=true;choose($('comboRecord').value);trace(index);};
 $('comboSpeed').onchange=()=>{begin=performance.now();base=demo.sampleAt(index,rig).t;speed=Number($('comboSpeed').value);};
 showOil.addEventListener('change',()=>{oilScale.hidden=!showOil.checked;renderer?.showOil(showOil.checked);});

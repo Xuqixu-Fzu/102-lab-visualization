@@ -183,8 +183,8 @@ function tyreOccludes(eye,anchor,p,angle){
  const t=clamp(-(a[1]*v[1]+a[2]*v[2])/(v[1]*v[1]+v[2]*v[2]||1),lo,hi);
  return (a[1]+v[1]*t)**2+(a[2]+v[2]*t)**2<.703**2;
 }
-const state={steer:-16,travel:0,road:0,hold:true,autoSteer:true,playing:false,phase:0,cutaway:true,yaw:-.69,pitch:.345,scale:1,drag:false,last:0};
-let dirty=true,over=null,projection=null;
+const state={steer:-16,travel:0,road:0,hold:true,autoSteer:true,playing:false,phase:0,cutaway:true,yaw:-.69,pitch:.345,scale:1,pan:[0,0,0],last:0};
+let dirty=true,over=null,projection=null,drag=null,panBasis=null;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const signed=(q,u=' mm')=>{q=Math.abs(q)<.05?0:q;return (q<0?'−':q>0?'+':'')+Math.abs(q).toFixed(1)+u;};
 function controls(){
@@ -259,8 +259,9 @@ function render(){
  const px=Math.min(devicePixelRatio||1,1.75),w=Math.max(1,Math.round(canvas.clientWidth*px)),h=Math.max(1,Math.round(canvas.clientHeight*px));
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(program);gl.enableVertexAttribArray(A.p);gl.enableVertexAttribArray(A.n);
- const asp=w/h,r=(asp<1.16?6.45:5.48)*state.scale,end=[-.17,1.08,.24],sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch);
- const eye=[end[0]+r*sy*cp,end[1]+r*sp,end[2]+r*cy*cp];
+ const asp=w/h,r=(asp<1.16?6.45:5.48)*state.scale,end=add([-.17,1.08,.24],state.pan),sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch);
+ const out=[sy*cp,sp,cy*cp],eye=add(end,mult(out,r)),right=unit(cross([0,1,0],out));
+ panBasis={right,up:cross(out,right),step:2*r*Math.tan(deg(16))/canvas.clientHeight};
  projection=mul(perspective(deg(32),asp,.07,70),look(eye,end));gl.uniformMatrix4fv(U.uVP,false,projection);gl.uniform3fv(U.uEye,eye);
  draw(grid,T(0,0,0),rgb('38586b'),0,.27);draw(gridBold,T(0,0,0),rgb('476677'),0,.34);shadows();
  const distance=state.road,d=deg(state.steer),P=poseAt(distance,d,state.hold), {c,y,b,dy,dx,joint,top,axis,len,wheelYaw,kpin,lower,innerPins,rack,armRoot,armTip,steerLength,steerAxis}=P;
@@ -419,7 +420,7 @@ function loop(now){
 }
 function stop(){state.playing=false;state.last=0;controls();}
 $('play').onclick=()=>{if(state.playing){stop();return;}if(state.road>=ROAD_END-.001){state.road=0;state.phase=0;}state.playing=true;state.last=0;controls();dirty=true;};
-$('neutral').onclick=()=>{stop();state.road=0;state.steer=0;state.phase=0;controls();dirty=true;};
+$('neutral').onclick=()=>{stop();state.road=0;state.steer=0;state.phase=0;state.pan=[0,0,0];controls();dirty=true;};
 $('road').oninput=e=>{const value=+e.target.value;stop();state.road=value;controls();dirty=true;};
 $('steer').oninput=e=>{state.steer=+e.target.value;state.autoSteer=false;$('autoSteer').checked=false;controls();dirty=true;};
 $('autoSteer').onchange=e=>{state.autoSteer=e.target.checked;dirty=true;};
@@ -442,11 +443,29 @@ canvas.addEventListener('keydown',e=>{
  state.scale=clamp(state.scale*(e.key==='-'?1.12:['+','='].includes(e.key)?.9:1),.72,1.8);
  dirty=true;
 });
-function setcam(id,y,p){[$('cam3d'),$('camFront'),$('camSide'),$('camSteer')].forEach(b=>b.setAttribute('aria-pressed',String(b.id===id)));state.yaw=y;state.pitch=p;state.scale=1;dirty=true;}
+function setcam(id,y,p){[$('cam3d'),$('camFront'),$('camSide'),$('camSteer')].forEach(b=>b.setAttribute('aria-pressed',String(b.id===id)));state.yaw=y;state.pitch=p;state.scale=1;state.pan=[0,0,0];dirty=true;}
 $('cam3d').onclick=()=>setcam('cam3d',-.69,.345);$('camFront').onclick=()=>setcam('camFront',.02,.095);$('camSide').onclick=()=>setcam('camSide',-Math.PI/2,.11);$('camSteer').onclick=()=>setcam('camSteer',.66,.255);
-canvas.addEventListener('pointerdown',e=>{state.drag=true;canvas.setPointerCapture(e.pointerId);state.x=e.clientX;state.y=e.clientY;});
-canvas.addEventListener('pointermove',e=>{if(!state.drag)return;clearPreset();state.yaw+=(e.clientX-state.x)*-.007;state.pitch=clamp(state.pitch+(e.clientY-state.y)*.007,-.08,1.42);state.x=e.clientX;state.y=e.clientY;dirty=true;});
-['pointerup','pointercancel','lostpointercapture'].forEach(k=>canvas.addEventListener(k,()=>state.drag=false));
+const stopDrag=e=>{if(drag?.id===e.pointerId){drag=null;canvas.style.removeProperty('cursor');}};
+canvas.addEventListener('pointerdown',e=>{
+ if(drag||(e.button!==0&&e.button!==1))return;
+ const middle=e.button===1;if(middle){e.preventDefault();canvas.style.cursor='move';}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,mode:middle?'pan':'orbit',mask:middle?4:1};
+ canvas.setPointerCapture(e.pointerId);
+});
+for(const k of ['mousedown','auxclick'])canvas.addEventListener(k,e=>{if(e.button===1)e.preventDefault();});
+canvas.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ if(e.pointerType==='mouse'&&!(e.buttons&drag.mask)){stopDrag(e);return;}
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!dx&&!dy)return;
+ drag.x=e.clientX;drag.y=e.clientY;clearPreset();
+ if(drag.mode==='pan'){
+  if(!panBasis)return;
+  const {right,up,step}=panBasis,q=add(state.pan,mult(add(mult(right,-dx),mult(up,dy)),step));
+  state.pan=mult(q,Math.min(1,6/(Math.hypot(...q)||1)));
+ }else{state.yaw-=dx*.007;state.pitch=clamp(state.pitch+dy*.007,-.08,1.42);}
+ dirty=true;
+});
+for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,stopDrag);
 canvas.addEventListener('wheel',e=>{e.preventDefault();state.scale=clamp(state.scale*Math.exp(e.deltaY*.00075),.72,1.8);dirty=true;},{passive:false});
 new ResizeObserver(()=>dirty=true).observe(scene);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});

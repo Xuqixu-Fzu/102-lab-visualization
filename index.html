@@ -95,7 +95,7 @@
   </div>
   <span class="supplyLegend">P 供油 · T 回油 · A/B 换向示意</span>
  </div>
- <div class="scene combinedScene"><canvas id="comboCanvas" aria-label="同一三维视窗显示转向与悬架台架" tabindex="0"></canvas>
+ <div class="scene combinedScene"><canvas id="comboCanvas" aria-label="同一三维视窗显示转向与悬架台架，左键旋转、中键平移、滚轮缩放" tabindex="0"></canvas>
   <div id="comboError" role="status" hidden>正在载入台架模型…</div>
   <div class="suspMarkers" aria-hidden="true">
    <span class="suspMarker" data-part="load" data-side="right" hidden>负载缸</span>
@@ -116,7 +116,7 @@
   <div class="supplyTags" aria-hidden="true"><span id="comboP1Tag" class="p1" hidden>P1</span><span id="comboP2Tag" class="p2" hidden>P2</span><span class="p1 trunk" data-trunk hidden>P</span><span class="p1 trunk return" data-trunk hidden>T</span><span class="p2 trunk" data-trunk hidden>P</span><span class="p2 trunk return" data-trunk hidden>T</span></div>
   <div class="valveTags" aria-label="平台底座的五个控制阀块"><span class="p1" data-valve-tag title="V1 · 转向底座 · 左右交叉助力缸" hidden>V1</span><span class="p1" data-valve-tag title="V2 · 转向底座 · 中央横拉杆缸" hidden>V2</span><span class="p1" data-valve-tag title="V3 · 悬架底座 · 悬架控制缸" hidden>V3</span><span class="p2" data-valve-tag title="V4 · 悬架底座 · 路况缸" hidden>V4</span><span class="p2" data-valve-tag title="V5 · 悬架底座 · 负载缸" hidden>V5</span></div>
   <div class="rigPills"><span id="comboTagSteer" title="助力缸交叉互联，同一支路同色；测点归属按录波与 CAD 伸缩对照推定，尚未核对实物接管。">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
-  <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
+  <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>左键旋转 · 中键平移 · 滚轮缩放</div>
  </div>
  <div class="overviewControls">
   <div class="transport"><button id="comboPlay" class="play" type="button" aria-label="播放" aria-pressed="false">播放</button><button id="comboReset" class="iconBtn" type="button" title="回到起点" aria-label="回到起点"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 2.4 8.4"/></svg></button></div>
@@ -159,7 +159,7 @@
 </main>
 <main id="cornerPage">
  <div class="cornerLoad" id="cornerLoad" role="status"><i></i>正在载入车辆角单元</div>
- <iframe id="cornerFrame" data-entry="corner.html?embed=1&amp;v=dual16" title="车辆角单元模型" loading="eager"></iframe>
+ <iframe id="cornerFrame" data-entry="corner.html?embed=1&amp;v=piping23" title="车辆角单元模型" loading="eager"></iframe>
 </main>
 <script>
 /* The corner opens first, including on disk. Bench bundles are only requested when needed. */
@@ -199,8 +199,8 @@
   if(booting||window.combinedController)return;
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
-   await Promise.all(['app/pump-rig.js?v=valves22','assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
-   await load('app/combined.js?v=valves22');
+   await Promise.all(['app/pump-rig.js?v=piping23','assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
+   await load('app/combined.js?v=piping23');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -210,6 +210,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=valves22"></script><script src="app/suspension.js?v=dual16"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=piping23"></script><script src="app/suspension.js?v=dual16"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

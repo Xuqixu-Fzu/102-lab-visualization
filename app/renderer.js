@@ -287,7 +287,7 @@ function create(canvas,option={}){
  let combinedPreset='isometric',lastProbe=[],lastBores=[],showOil=true,customized=false,lastFit=null;
  const pumpModel=option.noDefault?null:window.PumpRig,supplyMeshes={};
  let pumpSet=null,supplyFrame=null,supplyVisible=true,lastSupply=null,seatTemplates={},valveMounts=null;
- let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null],0], pointer;
+ let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], pan=[0,0,0], panBasis=null, span=3.87, active='dynamic', args=[0,0,[null,null,null,null],0], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
  const gridWide=[]; for(let i=-16;i<=16;i++){const k=i/4;gridWide.push(k,-.003,-1.35,0,0,0,k,-.003,1.35,0,0,0);}
@@ -329,6 +329,8 @@ function create(canvas,option={}){
    viewCenter=plus(center,plus(mult(rr,midX),mult(up,midY+bias/spanY)));
    lastFit={minX:.5-.5*spanX*ex,maxX:.5+.5*spanX*ex,minY:.5-.5*spanY*ey+bias*.5,maxY:.5+.5*spanY*ey+bias*.5};
   }
+  viewCenter=plus(viewCenter,pan);
+  panBasis={right:rr,up,x:2/(spanX*canvas.clientWidth),y:2/(spanY*canvas.clientHeight)};
   gl.uniform3fv(u.center,viewCenter);gl.uniform2f(u.sc,spanX,spanY);gl.uniform1f(u.farD,span*6);
   const showSupply=active===combinedScene&&!focus&&!steerOnly&&supplyVisible&&supplyFrame&&pumpModel;
   lastSupply=null;option.pumpTags?.forEach(t=>t.hidden=true);option.pumpTrunkTags?.forEach(t=>t.hidden=true);option.valveTags?.forEach(t=>t.hidden=true);
@@ -564,12 +566,33 @@ function create(canvas,option={}){
    markSteering(true);rigCaptions();
   }
  }
- function view(v){active='dynamic';center=[0,0,0];span=3.87;zoom=1;yaw=v==='top'?Math.PI:2.15;pitch=v==='top'?1.567:.69;if(v==='cutaway'){center=[0,.018,-.243];span=1.70;yaw=2.63;pitch=.78;}draw(...args);}
- function staticView(kind,list,bounds){if(!staticMeshes[kind])staticMeshes[kind]=list.map(upload);active=kind;const lo=bounds&&bounds.min,hi=bounds&&bounds.max;center=lo&&hi?mult(plus(lo,hi),.5):[0,.7,0];span=lo&&hi?Math.max(...sub(hi,lo))*1.68:4;zoom=1;yaw=2.15;pitch=.61;draw(...args);}
- canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointer=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
+ function view(v){active='dynamic';center=[0,0,0];pan=[0,0,0];span=3.87;zoom=1;yaw=v==='top'?Math.PI:2.15;pitch=v==='top'?1.567:.69;if(v==='cutaway'){center=[0,.018,-.243];span=1.70;yaw=2.63;pitch=.78;}draw(...args);}
+ function staticView(kind,list,bounds){if(!staticMeshes[kind])staticMeshes[kind]=list.map(upload);active=kind;const lo=bounds&&bounds.min,hi=bounds&&bounds.max;center=lo&&hi?mult(plus(lo,hi),.5):[0,.7,0];pan=[0,0,0];span=lo&&hi?Math.max(...sub(hi,lo))*1.68:4;zoom=1;yaw=2.15;pitch=.61;draw(...args);}
+ const endDrag=e=>{
+  if(pointer&&e.pointerId===pointer.id){pointer=null;canvas.style.removeProperty('cursor');}
+ };
+ canvas.addEventListener('pointerdown',e=>{
+  if(pointer||(e.button!==0&&e.button!==1))return;
+  const middle=e.button===1;
+  if(middle){e.preventDefault();canvas.style.cursor='move';}
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,mode:middle?'pan':'orbit',mask:middle?4:1};
+  canvas.setPointerCapture(e.pointerId);
+ });
+ for(const k of ['mousedown','auxclick'])canvas.addEventListener(k,e=>{if(e.button===1)e.preventDefault();});
  const orbitChanged=()=>{if(active===combinedScene){customized=true;option.cameraChanged?.();}};
- canvas.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer[0],dy=e.clientY-pointer[1];if(!dx&&!dy)return;yaw-=dx*.007;pitch=clamp(pitch+dy*.006,.08,1.567);pointer=[e.clientX,e.clientY];orbitChanged();draw(...args);});
- canvas.addEventListener('lostpointercapture',()=>{pointer=null;});
+ canvas.addEventListener('pointermove',e=>{
+  if(!pointer||pointer.id!==e.pointerId)return;
+  if(e.pointerType==='mouse'&&!(e.buttons&pointer.mask)){endDrag(e);return;}
+  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;if(!dx&&!dy)return;
+  pointer.x=e.clientX;pointer.y=e.clientY;
+  if(pointer.mode==='pan'){
+   if(!panBasis)return;
+   const q=plus(pan,plus(mult(panBasis.right,-dx*panBasis.x),mult(panBasis.up,dy*panBasis.y)));
+   pan=mult(q,Math.min(1,8/(Math.hypot(...q)||1)));
+  }else{yaw-=dx*.007;pitch=clamp(pitch+dy*.006,.08,1.567);}
+  orbitChanged();draw(...args);
+ });
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,endDrag);
  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.45,2.8);orbitChanged();draw(...args);},{passive:false});
  new ResizeObserver(()=>{const dpr=Math.min(2,devicePixelRatio||1);if(canvas.width!==Math.round(canvas.clientWidth*dpr)||canvas.height!==Math.round(canvas.clientHeight*dpr))draw(...args);}).observe(canvas);
 
@@ -580,7 +603,7 @@ function create(canvas,option={}){
  }
  function viewSuspension(mode) {
   if(!suspConfig)return;
-  active=suspensionStatic;zoom=1;
+  active=suspensionStatic;zoom=1;pan=[0,0,0];
   if(mode==='detail'){
    center=[suspConfig.mid.x,1.54,suspConfig.mid.z];span=3.65;yaw=suspFrame.configuration==='five'?3.07:2.72;pitch=suspFrame.configuration==='five'?.13:.18;
   }else{
@@ -601,21 +624,21 @@ function create(canvas,option={}){
  }
  function viewCombined(mode='isometric',orbit=null) {
   if(!suspConfig)return;
-  active=combinedScene;combinedPreset=mode;zoom=1;customized=false;
+  active=combinedScene;combinedPreset=mode;zoom=1;pan=[0,0,0];customized=false;
   if(mode==='suspension'){center=plus(mult(plus(suspBounds.min,suspBounds.max),.5),[hall.susp[0],suspGrounding,hall.susp[2]]);span=4.5;yaw=.06;pitch=.12;}
   else if(mode==='steering'){center=[hall.steer[0],1.28,hall.steer[2]];span=5.5;yaw=-1.30;pitch=.575;}
   else{center=[0,1.26,0];span=7.9;yaw=mode==='front'?-1.47:-.725;pitch=mode==='front'?.23:.42;}
-  if(orbit){({yaw,pitch,zoom}=orbit);customized=true;}
+  if(orbit){({yaw,pitch,zoom}=orbit);if(orbit.pan)pan=orbit.pan.slice();customized=true;}
   draw(...args);
  }
  function drawCombined(alpha,beta,pressures,demo,recordTime,supply){
   suspFrame=demo;supplyFrame=supply??null;if(active===combinedScene)draw(alpha,beta,pressures,recordTime);
  }
 
- return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,supply:()=>lastSupply,
+ return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,supply:()=>lastSupply,resetPan(){pan=[0,0,0];},
   showSupply(value){supplyVisible=Boolean(value);if(active===combinedScene)draw(...args);},
   pauseSupply(){if(supplyFrame?.playing){supplyFrame={...supplyFrame,playing:false};if(active===combinedScene)draw(...args);}},
-  showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,showOil,customized,lastFit,visibleRigs:combinedPreset==='steering'?['steering']:combinedPreset==='suspension'?['suspension']:['steering','suspension'],hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),steeringChambers:()=>lastBores.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
+  showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,pan:pan.slice(),showOil,customized,lastFit,visibleRigs:combinedPreset==='steering'?['steering']:combinedPreset==='suspension'?['suspension']:['steering','suspension'],hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),steeringChambers:()=>lastBores.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
 window.CADRenderer={create,decode,pose,heat,steeringPressureGroup,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);
