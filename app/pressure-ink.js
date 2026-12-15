@@ -127,11 +127,15 @@
  }
 
  // A fixed scale for the pressure values supplied by each view; no assumption about gauge/absolute reference.
- const oilScale=110,oilAnchors=['#C1AA75','#A98A54','#8B6939'].map(rgb).map(lab);
+ // Reserve more perceptual contrast for the 10–55 bar range used most by the rigs.
+ // All views use these same continuous anchors, including one fixed 0–110 bar legend.
+ const oilScale=110,oilAnchors=[[0,'#EBCF98'],[11,'#E3BB7A'],[28,'#CE994F'],[46,'#AE6E32'],[74,'#8D5024'],[110,'#6F3C21']].map(([p,c])=>[p,lab(rgb(c))]);
  function oilTone(bar){
   if(!Number.isFinite(bar))return anchor.missing.slice();
-  const u=2*clamp(bar/oilScale),i=Math.min(1,Math.floor(u)),f=u-i;
-  return fromLab(oilAnchors[i].map((v,j)=>v+(oilAnchors[i+1][j]-v)*f));
+  const p=clamp(bar/oilScale)*oilScale;
+  let k=1;while(k<oilAnchors.length-1&&p>oilAnchors[k][0])k++;
+  const [a,A]=oilAnchors[k-1],[b,B]=oilAnchors[k],f=(p-a)/(b-a);
+  return fromLab(A.map((v,j)=>v+(B[j]-v)*f));
  }
  function oilPair(a,b,estimated){
   return pair(a,b).map((p,i)=>{
@@ -162,12 +166,13 @@
   return result;
  }
  function applyOilLegend(doc){
-  const ramp=Array.from({length:9},(_,i)=>css(oilTone(i*oilScale/8))+' '+(12.5*i)+'%');
+  const marks=[...new Set([...oilAnchors.map(([v])=>v),...Array.from({length:23},(_,i)=>i*oilScale/22)])].sort((a,b)=>a-b);
+  const ramp=marks.map(p=>css(oilTone(p))+' '+(100*p/oilScale)+'%');
   doc.documentElement.style.setProperty('--oil-ramp','linear-gradient(90deg,'+ramp.join(',')+')');
  }
  // Filled cylinders have no free surface. Shimmer is optical only, not measured oil flow.
  // Phase depends on replay position, never on display time.
- const oilGLSL='vec3 oilMaterial(vec3 tint,vec3 n,vec3 v,float station,float time,float side,float depth){float facing=abs(dot(n,v));vec3 h=normalize(v+vec3(-.39,.67,.56));float spot=abs(dot(n,h));float broad=pow(spot,12.);float rim=smoothstep(.36,1.,abs(side));float sway=.055*sin(15.0*station)*cos(time*1.40);float u=(side+.31+sway)*4.1;float stripe=exp(-u*u);float ripple=sin(station*27.0)*cos(time*1.52)+.35*sin(station*42.0+.85)*sin(time*.93);vec3 glint=vec3(1.0,.88,.60)*(.060*broad+.095*stripe);return tint*(.76+.13*sqrt(facing)-.16*rim-.11*depth+.020*ripple)+glint;}';
+ const oilGLSL='vec3 oilMaterial(vec3 tint,vec3 n,vec3 v,float station,float time,float side,float depth){float facing=abs(dot(n,v));vec3 h=normalize(v+vec3(-.39,.67,.56));float spot=abs(dot(n,h));float broad=pow(spot,12.);float rim=smoothstep(.37,1.,abs(side));float sway=.046*sin(15.0*station)*cos(time*1.40);float u=(side+.31+sway)*4.1;float stripe=exp(-u*u);float ripple=sin(station*27.0)*cos(time*1.52)+.35*sin(station*42.0+.85)*sin(time*.93);vec3 glint=vec3(1.0,.88,.60)*(.035*broad+.071*stripe);return tint*(.88+.07*sqrt(facing)-.075*rim-.065*depth+.014*ripple)+glint;}';
 
  window.PressureInk=Object.freeze({hex,labels,small,bench,corner,pair,entry,tint,css,applyLegend,motion,span,appearance,approach,series,visualPair,oilScale,oilTone,oilPair,oilCircuitMean,oilFilter,oilTimeConstant,applyOilLegend,oilGLSL});
 })();

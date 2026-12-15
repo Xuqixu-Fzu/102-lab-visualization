@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>车辆角单元 · 102 实验室</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/corner.css?v=oil10">
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/corner.css?v=amber15">
 </head><body>
 <main>
 <section class="modelArea">
@@ -24,9 +24,9 @@
   <svg id="leaders" aria-hidden="true"><g><path/><circle r="3"/></g><g><path/><circle r="3"/></g><g><path/><circle r="3"/></g></svg>
   <div id="tagTop" class="callout"><b>载荷安装面</b><small id="tagTopState">高度保持</small></div>
   <div id="tagStrut" class="callout"><b>悬架缸</b><small id="strutDesc">上无杆腔 / 下有杆腔</small></div>
-  <div id="tagSteer" class="callout"><b>转向缸</b><small id="tagSteerStroke">—</small></div>
+  <div id="tagSteer" class="callout" title="仅显示转向缸行程，没有压力数据"><b>转向缸 · 仅行程</b><small id="tagSteerStroke">—</small></div>
   <div class="scene-bottom">
-   <div class="legend" aria-label="统一油色压力刻度，0 到 110 bar；油色由浅麦至深蜂蜜"><span>油色 <i class="oilRamp" aria-hidden="true"></i> 0–110 bar</span><span class="lineKey">目标高度</span></div>
+   <div class="legend" aria-label="统一油色压力刻度，0 到 110 bar；油色由浅麦至深蜂蜜"><span title="播放或拖动路况查看压力着色">拖动看油色 <i class="oilRamp" aria-hidden="true"></i> 0–110 bar</span><span class="lineKey">目标高度</span></div>
    <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
   </div>
   <noscript>请启用 JavaScript 查看三维模型。</noscript>
@@ -56,7 +56,7 @@
   <div class="ticks"><span>−28°</span><span>0°</span><span>+28°</span></div>
   <div class="switches">
    <label class="switch"><span>自动转向</span><input id="autoSteer" type="checkbox" role="switch" checked><i></i></label>
-   <label class="switch"><span>油缸剖面</span><input id="chambers" type="checkbox" role="switch" checked><i></i></label>
+   <label class="switch"><span>悬架缸剖面</span><input id="chambers" type="checkbox" role="switch" checked><i></i></label>
   </div>
  </section>
  <section class="readouts">
@@ -65,14 +65,14 @@
    <div><span>轮下路面</span><b id="roadHeightOut">—</b></div>
    <div><span>轮心升降</span><b id="travelOut">—</b></div>
    <div><span>悬架缸伸缩</span><b id="strokeOut">—</b></div>
-   <div title="相对平路直行位置"><span>转向缸伸缩</span><b id="steerCylinderOut">—</b></div>
+   <div title="相对平路直行位置，只显示行程，没有压力数据"><span>转向缸伸缩</span><b id="steerCylinderOut">—</b></div>
    <div class="platform"><span>平台高度误差</span><b id="heightOut">—</b></div>
   </div>
   <p id="absoluteHeight">目标 2.210 m · 当前 2.210 m</p>
  </section>
  <section class="pressure">
-  <h2><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0l-3 3H6l-3-3ZM12 14l5-5M3 12h2m14 0h2M12 3v2"/></svg>悬架缸压力 <small id="strutMode" title="沿路况前进方向计算，即使暂停或拖动进度亦采用同一前进工况">合成示意</small></h2>
-  <div id="capCard" class="pRow"><div><span>无杆腔 <em id="capRank">—</em></span><b id="capOut">—</b></div><div class="pBar"><i id="capDot"></i></div></div><div id="rodCard" class="pRow"><div><span>有杆腔 <em id="rodRank">—</em></span><b id="rodOut">—</b></div><div class="pBar"><i id="rodDot"></i></div></div>
+  <h2><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0l-3 3H6l-3-3ZM12 14l5-5M3 12h2m14 0h2M12 3v2"/></svg>悬架缸压力 · 演示 <small id="strutMode" title="沿路况前进方向计算，即使暂停或拖动进度亦采用同一前进工况">合成示意</small></h2>
+  <div id="capCard" class="pRow"><div><span><i class="oilSample" aria-hidden="true"></i>无杆腔 <em id="capRank">—</em></span><b id="capOut">—</b></div><div class="pBar"><i id="capDot"></i></div></div><div id="rodCard" class="pRow"><div><span><i class="oilSample" aria-hidden="true"></i>有杆腔 <em id="rodRank">—</em></span><b id="rodOut">—</b></div><div class="pBar"><i id="rodDot"></i></div></div>
   <div class="pressure-scale" aria-label="演示压力条，范围 0 到 110 bar"><span>0</span><span>55</span><span>110 bar</span></div>
 
  </section>
@@ -82,6 +82,6 @@
 <dialog id="notes"><form method="dialog"><h2>模型说明<button class="iconBtn" aria-label="关闭说明"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2>
 <p>拖动路面剖面或直接点选凸包、凹坑，对比「高度保持」和「固定缸长」。转向角可手动调节；自动转向只在播放时生效。</p>
 <p>轮胎与轮毂取自原 CAD；车架、下摆臂和两支液压缸为概念机构。摆臂绕两内铰共轴转动、杆长不变，悬架缸沿实际两销连线伸缩。高度保持和固定缸长均为运动学对照，不代表车辆悬架拓扑或闭环控制。轮胎接触按低速刚轮计算，不模拟受载变形。</p>
-<p>油缸剖窗中只有油液变色。无杆腔与有杆腔由金属活塞隔开，有杆腔的油液环绕活塞杆。油色按两腔各自的当前演示压力着色，与台架共用 0–110 bar 浅麦到深蜂蜜刻度。高低文字按同缸两腔比较。光纹只是油液质感，不代表流量或流向。</p><p>摆臂带动悬架缸缩回时，下方有杆腔示意增压；伸出时，上方无杆腔示意增压。暂停或拖动进度显示所选位置的前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
-<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=amber14"></script><script src="app/corner.js?v=amber14"></script>
+<p>油缸剖窗中只有油液变色。无杆腔与有杆腔由金属活塞隔开，有杆腔的油液环绕活塞杆。角单元转向缸只演示行程，无压力模型。悬架油色按两腔各自的当前演示压力着色，与台架共用 0–110 bar 浅麦到深蜂蜜刻度。高低文字按同缸两腔比较。光纹只是油液质感，不代表流量或流向。</p><p>摆臂带动悬架缸缩回时，下方有杆腔示意增压；伸出时，上方无杆腔示意增压。暂停或拖动进度显示所选位置的前进工况。</p><p>固定缸长时整组随轮端移动，画面只示意相对缸长不变，不推算实际保压。液压力须按两腔受压面积计算，实际运动还受载荷、惯性等影响。</p></form></dialog>
+<script src="assets/geometry/corner-wheel.js"></script><script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=amber15"></script><script src="app/corner.js?v=amber15"></script>
 </body></html>
