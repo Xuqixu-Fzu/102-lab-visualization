@@ -183,6 +183,7 @@ function tyreOccludes(eye,anchor,p,angle){
  const t=clamp(-(a[1]*v[1]+a[2]*v[2])/(v[1]*v[1]+v[2]*v[2]||1),lo,hi);
  return (a[1]+v[1]*t)**2+(a[2]+v[2]*t)**2<.703**2;
 }
+const cameraScale={min:.32,dollyFloor:.72,max:1.8};
 const state={steer:-16,travel:0,road:0,hold:true,autoSteer:true,playing:false,phase:0,cutaway:true,yaw:-.69,pitch:.345,scale:1,pan:[0,0,0],last:0};
 let dirty=true,over=null,projection=null,drag=null,panBasis=null;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -259,10 +260,13 @@ function render(){
  const px=Math.min(devicePixelRatio||1,1.75),w=Math.max(1,Math.round(canvas.clientWidth*px)),h=Math.max(1,Math.round(canvas.clientHeight*px));
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(program);gl.enableVertexAttribArray(A.p);gl.enableVertexAttribArray(A.n);
- const asp=w/h,r=(asp<1.16?6.45:5.48)*state.scale,end=add([-.17,1.08,.24],state.pan),sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch);
+ const dolly=Math.max(cameraScale.dollyFloor,state.scale);
+ // Beyond the original closest position, magnify by narrowing the lens without moving the eye into the model.
+ const halfFrustum=Math.tan(deg(16))*state.scale/dolly;
+ const asp=w/h,r=(asp<1.16?6.45:5.48)*dolly,end=add([-.17,1.08,.24],state.pan),sy=Math.sin(state.yaw),cy=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch);
  const out=[sy*cp,sp,cy*cp],eye=add(end,mult(out,r)),right=unit(cross([0,1,0],out));
- panBasis={right,up:cross(out,right),step:2*r*Math.tan(deg(16))/canvas.clientHeight};
- projection=mul(perspective(deg(32),asp,.07,70),look(eye,end));gl.uniformMatrix4fv(U.uVP,false,projection);gl.uniform3fv(U.uEye,eye);
+ panBasis={right,up:cross(out,right),step:2*r*halfFrustum/canvas.clientHeight};
+ projection=mul(perspective(2*Math.atan(halfFrustum),asp,.07,70),look(eye,end));gl.uniformMatrix4fv(U.uVP,false,projection);gl.uniform3fv(U.uEye,eye);
  draw(grid,T(0,0,0),rgb('38586b'),0,.27);draw(gridBold,T(0,0,0),rgb('476677'),0,.34);shadows();
  const distance=state.road,d=deg(state.steer),P=poseAt(distance,d,state.hold), {c,y,b,dy,dx,joint,top,axis,len,wheelYaw,kpin,lower,innerPins,rack,armRoot,armTip,steerLength,steerAxis}=P;
  state.travel=dy*1e3;
@@ -440,7 +444,7 @@ canvas.addEventListener('keydown',e=>{
  if(e.key==='0'){$('cam3d').click();return}
  state.yaw+=(e.key==='ArrowLeft'?.07:e.key==='ArrowRight'?-.07:0);
  state.pitch=clamp(state.pitch+(e.key==='ArrowUp'?.06:e.key==='ArrowDown'?-.06:0),-.08,1.42);
- state.scale=clamp(state.scale*(e.key==='-'?1.12:['+','='].includes(e.key)?.9:1),.72,1.8);
+ state.scale=clamp(state.scale*(e.key==='-'?1.12:['+','='].includes(e.key)?.9:1),cameraScale.min,cameraScale.max);
  dirty=true;
 });
 function setcam(id,y,p){[$('cam3d'),$('camFront'),$('camSide'),$('camSteer')].forEach(b=>b.setAttribute('aria-pressed',String(b.id===id)));state.yaw=y;state.pitch=p;state.scale=1;state.pan=[0,0,0];dirty=true;}
@@ -466,7 +470,7 @@ canvas.addEventListener('pointermove',e=>{
  dirty=true;
 });
 for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,stopDrag);
-canvas.addEventListener('wheel',e=>{e.preventDefault();state.scale=clamp(state.scale*Math.exp(e.deltaY*.00075),.72,1.8);dirty=true;},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();state.scale=clamp(state.scale*Math.exp(e.deltaY*.00075),cameraScale.min,cameraScale.max);dirty=true;},{passive:false});
 new ResizeObserver(()=>dirty=true).observe(scene);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='corner:pause')stop();});

@@ -9,7 +9,8 @@ const safeInteger=(value,max,min=0)=>{if(value===null||!/^\d{1,8}$/.test(value))
 const sphereCamera=value=>{
  const token=value?.split(',');if(token?.length!==3||token.some(v=>!/^[-]?\d{1,2}(\.\d{1,6})?$/.test(v)))return null;
  const [yaw,pitch,zoom]=token.map(Number);
- return Math.abs(yaw)<=Math.PI+.00001&&pitch>=.08&&pitch<=1.567&&zoom>=.45&&zoom<=2.8?{yaw,pitch,zoom}:null;
+ const {min,max}=CADRenderer.cameraZoom;
+ return Math.abs(yaw)<=Math.PI+.00001&&pitch>=.08&&pitch<=1.567&&zoom>=min&&zoom<=max?{yaw,pitch,zoom}:null;
 };
 const cameraPan=value=>{
  const parts=value?.split(',');if(parts?.length!==3||parts.some(x=>!/^[-]?\d{1,2}(\.\d{1,6})?$/.test(x)))return null;

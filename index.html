@@ -159,7 +159,7 @@
 </main>
 <main id="cornerPage">
  <div class="cornerLoad" id="cornerLoad" role="status"><i></i>正在载入车辆角单元</div>
- <iframe id="cornerFrame" data-entry="corner.html?embed=1&amp;v=piping23" title="车辆角单元模型" loading="eager"></iframe>
+ <iframe id="cornerFrame" data-entry="corner.html?embed=1&amp;v=zoom25" title="车辆角单元模型" loading="eager"></iframe>
 </main>
 <script>
 /* The corner opens first, including on disk. Bench bundles are only requested when needed. */
@@ -200,7 +200,7 @@
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
    await Promise.all(['app/pump-rig.js?v=clear24','assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
-   await load('app/combined.js?v=piping23');
+   await load('app/combined.js?v=zoom25');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -210,6 +210,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=clear24"></script><script src="app/suspension.js?v=dual16"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=zoom25"></script><script src="app/suspension.js?v=dual16"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

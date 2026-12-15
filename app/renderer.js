@@ -30,6 +30,7 @@ const sections=[
 ];
 
 const fullScale=55, ink=window.PressureInk, clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const cameraZoom=Object.freeze({min:.45,max:6});
 const mapPair=ink.oilPair;
 const pressureDisplay={
  max:fullScale,pair:mapPair,
@@ -596,7 +597,7 @@ function create(canvas,option={}){
   orbitChanged();draw(...args);
  });
  for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,endDrag);
- canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.45,2.8);orbitChanged();draw(...args);},{passive:false});
+ canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),cameraZoom.min,cameraZoom.max);orbitChanged();draw(...args);},{passive:false});
  new ResizeObserver(()=>{const dpr=Math.min(2,devicePixelRatio||1);if(canvas.width!==Math.round(canvas.clientWidth*dpr)||canvas.height!==Math.round(canvas.clientHeight*dpr))draw(...args);}).observe(canvas);
 
  function mountSuspension(parts,config) {
@@ -643,6 +644,6 @@ function create(canvas,option={}){
   pauseSupply(){if(supplyFrame?.playing){supplyFrame={...supplyFrame,playing:false};if(active===combinedScene)draw(...args);}},
   showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,pan:pan.slice(),showOil,customized,lastFit,visibleRigs:combinedPreset==='steering'?['steering']:combinedPreset==='suspension'?['suspension']:['steering','suspension'],hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),steeringChambers:()=>lastBores.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
-window.CADRenderer={create,decode,pose,heat,steeringPressureGroup,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
+window.CADRenderer={create,decode,pose,heat,cameraZoom,steeringPressureGroup,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);
 })();
