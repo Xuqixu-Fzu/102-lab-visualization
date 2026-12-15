@@ -14,18 +14,18 @@ const sphereCamera=value=>{
 const shareRoot='https://xuqixu-fzu.github.io/102-lab-visualization/';
 const initFrame=safeInteger(search.get('frame'),demo.rows-1),sampleHint=safeInteger(search.get('sample'),Math.max(inputs.ack.meta.count,inputs.crab.meta.count),1);
 let renderer=null,parts=null,loader=null,index=initFrame??0,record=search.get('record')==='crab'?'crab':'ack',rig=['5','five'].includes(search.get('rig'))?'five':'three',
- cache={},steering,oilCache={},duration=demo.duration,playing=false,begin=0,base=0,speed=['0.5','2'].includes(search.get('speed'))?Number(search.get('speed')):1,
+ cache={},steering,duration=demo.duration,playing=false,begin=0,base=0,speed=['0.5','2'].includes(search.get('speed'))?Number(search.get('speed')):1,
  preset=sharedView?enumeratedView:search.get('tab')==='suspension'?'suspension':'isometric',last=null;
 let initialOrbit=sharedView?sphereCamera(search.get('cam')):null,checkSample=initFrame!==null&&sampleHint!==null;
 const showOil=$('comboOil'),copyState=$('comboCopyState'),linkFallback=$('comboLinkFallback'),linkField=$('comboLinkField');
 function choose(k){
- record=k;if(!cache[k]){cache[k]=new Float64Array(CADRenderer.decode(inputs[k].bytes));oilCache[k]=PressureInk.oilFilter(cache[k],inputs[k].meta.count,8,[3,4,5,6]);}steering=cache[k];
+ record=k;if(!cache[k])cache[k]=new Float64Array(CADRenderer.decode(inputs[k].bytes));steering=cache[k];
 }
 function selectFrame(t){
  const meta=inputs[record].meta,target=inputs[record].start+t;
  let lo=0,hi=meta.count-1;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(steering[m*8]<=target+1e-12)lo=m;else hi=m-1;}
  const i=lo*8;
- return {case:record,source:meta.record,sourceRow:lo+1,time:steering[i],target,alpha:steering[i+1],beta:steering[i+2],pressures:Array.from(steering.slice(i+3,i+7)),oilBar:Array.from(oilCache[record].slice(lo*4,lo*4+4))};
+ return {case:record,source:meta.record,sourceRow:lo+1,time:steering[i],target,alpha:steering[i+1],beta:steering[i+2],pressures:Array.from(steering.slice(i+3,i+7))};
 }
 const mm=(n,d=2)=>n.toFixed(d)+' mm';
 const phase=v=>Math.abs(v)<.5?'近零速':v>0?'伸出':'缩回';
@@ -35,7 +35,7 @@ function trace(i,draw=true){
  index=Math.max(0,Math.min(demo.rows-1,Math.round(i)));
  const suspended=demo.sampleAt(index,rig),f=selectFrame(suspended.t),five=rig==='five';
  for(const [i,key] of ['comboSpLabel','comboSphLabel'].entries()){
-  const p=CADRenderer.pressureDisplay.pair(f.pressures[2*i],f.pressures[2*i+1],f.oilBar.slice(2*i,2*i+2));
+  const p=CADRenderer.pressureDisplay.pair(f.pressures[2*i],f.pressures[2*i+1]);
   for(const [j,e] of [...$(key).querySelectorAll('b')].entries()){
    e.style.setProperty('--chamber-ink',p[j].css);e.textContent=Number.isFinite(p[j].bar)?p[j].bar.toFixed(1):'—';e.title=p[j].label+' · '+e.textContent+' bar';
   }
@@ -66,8 +66,8 @@ function trace(i,draw=true){
  // Mount card values only when the panel is visible, but also fill its initial/seek values.
  if($('comboReadDrawer').open||!playing){
   const p=CADRenderer.pressureDisplay;
-  p.chips($('comboSteerPressure'),['sp1','sp2'],f.pressures.slice(0,2),f.oilBar.slice(0,2));
-  p.chips($('comboTiePressure'),['sph1','sph2'],f.pressures.slice(2,4),f.oilBar.slice(2,4));
+  p.chips($('comboSteerPressure'),['sp1','sp2'],f.pressures.slice(0,2));
+  p.chips($('comboTiePressure'),['sph1','sph2'],f.pressures.slice(2,4));
   if(five)for(const [s,label] of [['left','Left'],['right','Right']]){
    const b=suspended[s];
    p.chips($('combo'+label+'MidP'),['无杆','有杆'],[b.pA,b.pB],b.oil?.mid);
@@ -77,7 +77,7 @@ function trace(i,draw=true){
    p.chips($('comboRoadPressure'),['无杆','有杆'],[suspended.roadPA,suspended.roadPB],suspended.oil?.road);
   }
  }
- if(draw&&renderer&&parts)renderer.drawCombined(f.alpha,f.beta,f.pressures,suspended,f.oilBar,f.time);
+ if(draw&&renderer&&parts)renderer.drawCombined(f.alpha,f.beta,f.pressures,suspended,f.time);
 }
 function step(t){
  if(!playing)return;const x=Math.min(duration,base+Math.max(0,t-begin)*speed/1000),i=Math.floor(x/demo.dt+1e-9);
