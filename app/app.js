@@ -37,7 +37,7 @@ let driver, index=0, rate=1, playing=false, launch=0, launchT=0, channel=0, now=
 let yLim=[-30,30],pLim=[0,CADRenderer.pressureDisplay.max],view='dynamic';
 const params = new URLSearchParams(location.search);
 choose(params.get('replay')==='crab'?'crab':'ack');
-const names=['sp1','sp2','sph1','sph2'], notes=['转向互联油路','转向互联油路','横拉杆压力','横拉杆压力'], colors=['#117c75','#3979b4','#bc6b24'];
+const names=['sp1','sp2','sph1','sph2'], notes=['中央横拉杆压力','中央横拉杆压力','助力交叉油路','助力交叉油路'], colors=['#117c75','#3979b4','#bc6b24'];
 const chart=$('chart'), ctx=chart.getContext('2d'), seek=$('seek'), grid=$('pressGrid');
 const fmt=(x,d=2)=>x.toFixed(d).replace(/^-0\.0+$/,m=>m.substring(1));
 for(const [i,name] of names.entries()){

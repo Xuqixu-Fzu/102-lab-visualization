@@ -21,26 +21,45 @@ const showOil=$('comboOil'),copyState=$('comboCopyState'),linkFallback=$('comboL
 function choose(k){
  record=k;if(!cache[k])cache[k]=new Float64Array(CADRenderer.decode(inputs[k].bytes));steering=cache[k];
 }
+function rowAt(t){
+ let lo=0,hi=inputs[record].meta.count-1;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(steering[m*8]<=t+1e-12)lo=m;else hi=m-1;}
+ return lo;
+}
 function selectFrame(t){
- const meta=inputs[record].meta,target=inputs[record].start+t;
- let lo=0,hi=meta.count-1;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(steering[m*8]<=target+1e-12)lo=m;else hi=m-1;}
- const i=lo*8;
- return {case:record,source:meta.record,sourceRow:lo+1,time:steering[i],target,alpha:steering[i+1],beta:steering[i+2],pressures:Array.from(steering.slice(i+3,i+7))};
+ const meta=inputs[record].meta,target=inputs[record].start+t,row=rowAt(target),i=row*8;
+ return {case:record,source:meta.record,sourceRow:row+1,time:steering[i],target,alpha:steering[i+1],beta:steering[i+2],pressures:Array.from(steering.slice(i+3,i+7))};
+}
+function assistMotion(t){
+ // Infer a rod-relative velocity cue from neighbouring recorded wheel positions and CAD, not pressure.
+ const a=rowAt(t-.075)*8,b=rowAt(t+.075)*8,dt=steering[b]-steering[a];
+ if(dt<=0)return {left:0,right:0,active:null};
+ const p=CADRenderer.pose(steering[a+1],steering[a+2]).strokes,q=CADRenderer.pose(steering[b+1],steering[b+2]).strokes;
+ const [left,right]=q.map((x,i)=>(x-p[i])*1000/dt);
+ return {left,right,active:left>3&&right<-3?'A':left<-3&&right>3?'B':null};
 }
 const mm=(n,d=2)=>n.toFixed(d)+' mm';
+const signedSpeed=n=>((n>=0?'+':'−')+Math.abs(n).toFixed(1)+' mm/s');
 const phase=v=>Math.abs(v)<.5?'近零速':v>0?'伸出':'缩回';
 function pause(){playing=false;$('comboPlay').setAttribute('aria-label','播放');$('comboPlay').title='播放';$('comboPlay').setAttribute('aria-pressed','false');}
 function trace(i,draw=true){
  if(!steering)choose(record);
  index=Math.max(0,Math.min(demo.rows-1,Math.round(i)));
  const suspended=demo.sampleAt(index,rig),f=selectFrame(suspended.t),five=rig==='five';
- for(const [i,key] of ['comboSpLabel','comboSphLabel'].entries()){
-   const a=f.pressures[2*i],b=f.pressures[2*i+1],p=CADRenderer.pressureDisplay.pair(a,b);
+ const assist=CADRenderer.steeringPressureGroup('assist',f.pressures),tie=CADRenderer.steeringPressureGroup('tie',f.pressures);
+ for(const [key,group] of [['comboAssistLabel',assist],['comboTieLabel',tie]]){
+  const p=CADRenderer.pressureDisplay.pair(...group.values);
   for(const [j,e] of [...$(key).querySelectorAll('.rpValues b')].entries()){
    e.style.setProperty('--chamber-ink',p[j].css);e.textContent=Number.isFinite(p[j].bar)?p[j].bar.toFixed(1):'—';e.title=p[j].label+' · '+e.textContent+' bar';
   }
  }
- last={clock:suspended.t,steering:f,suspension:suspended};
+ const motion=assistMotion(f.time),move=v=>Math.abs(v)<=3?'近停':v>0?'伸':'缩';
+ $('steerMotionCue').textContent='左'+move(motion.left)+' · 右'+move(motion.right)+'（CAD 估算）';
+ const pair=CADRenderer.pressureDisplay.pair(...assist.values);
+ const shown=pair[0].role==='high'?'A':pair[1].role==='high'?'B':null;
+ $('comboSteerMotion').textContent='左杆 '+signedSpeed(motion.left)+' · 右杆 '+signedSpeed(motion.right)+
+  (motion.active?'。若为主动驱动，'+motion.active+' 路预期高压':'。当前不判定主动高压侧')+
+  (shown?'；原测点投影为 '+shown+' 路较高。':'；原测点压差小。');
+ last={clock:suspended.t,steering:f,suspension:suspended,assistMotion:motion};
  clock.value=String(index);clock.style.setProperty('--progress',100*index/(demo.rows-1)+'%');$('comboTime').textContent=suspended.t.toFixed(3);
  $('comboAlpha').textContent=f.alpha.toFixed(2);$('comboBeta').textContent=f.beta.toFixed(2);
  $('comboSrc').textContent=f.source;
@@ -66,8 +85,8 @@ function trace(i,draw=true){
  // Mount card values only when the panel is visible, but also fill its initial/seek values.
  if($('comboReadDrawer').open||!playing){
   const p=CADRenderer.pressureDisplay;
-  p.chips($('comboSteerPressure'),['A · sp1','B · sp2'],f.pressures.slice(0,2));
-  p.chips($('comboTiePressure'),['A · sph1','B · sph2'],f.pressures.slice(2,4));
+  p.chips($('comboSteerPressure'),assist.channels.map((n,i)=>'AB'[i]+' · '+n),assist.values);
+  p.chips($('comboTiePressure'),tie.channels.slice(),tie.values);
   if(five)for(const [s,label] of [['left','Left'],['right','Right']]){
    const b=suspended[s];
    p.chips($('combo'+label+'MidP'),['无杆','有杆'],[b.pA,b.pB],b.oil?.mid);
@@ -128,7 +147,7 @@ async function enter(focus){
    const script=document.createElement('script');script.src='assets/geometry/suspension-animation.js';script.onload=r;script.onerror=()=>j(Error('悬架几何文件不可用'));document.head.append(script);
   });
   const loaded=await Promise.all([window.loadSuspensionAnimation(),window.loadSteeringSupport?.()??null]);parts=loaded[0];
-  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboSpLabel'),$('comboSphLabel')],steerLeaders:[$('spLeader'),$('sphLeader')],steerOilNote:$('steerOilNote'),cameraChanged:()=>setViewUI(true)});
+  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboAssistLabel'),$('comboTieLabel')],steerLeaders:[$('assistLeader'),$('tieLeader')],steerOilNote:$('steerOilNote'),cameraChanged:()=>setViewUI(true)});
   renderer.mountCombined(parts,demo.config,preset,last,loaded[1],initialOrbit,showOil.checked);
   initialOrbit=null;el.hidden=true;trace(index,false);
  })().catch(e=>{renderer=null;parts=null;el.textContent='CAD 未加载；读数仍可回放。 '+e.message;console.error(e);}).finally(()=>{loader=null;});

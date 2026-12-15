@@ -24,9 +24,9 @@ function pose(a,b){
    Piston faces are projected from the original rod STL along the corresponding bore axis.
    Geometry is a CAD-based view, not a measured stroke or a pressure-to-chamber calibration. */
 const sections=[
- {g:'lBody',rod:'lPiston',from:[-.39317230,.01941215,-.15334694],to:[-.72195190,.01941215,-.18170121],faces:[.15430,.17930],bore:.036,shell:.045,rodR:[0,.020],pair:0},
- {g:'rBody',rod:'rPiston',from:[ .39316115,.01941215,-.15347630],to:[ .72190970,.01941215,-.18219036],faces:[.14580,.17080],bore:.036,shell:.045,rodR:[0,.020],pair:0},
- {g:'tie',rod:'lTie',from:[-.26500002,.02441215,-.30140138],to:[.26500002,.02441215,-.30140138],faces:[.255,.275],bore:.050,shell:.0625,rodR:[.032,.032],pair:2}
+ {g:'lBody',rod:'lPiston',from:[-.39317230,.01941215,-.15334694],to:[-.72195190,.01941215,-.18170121],faces:[.15430,.17930],bore:.036,shell:.045,rodR:[0,.020],signal:"assist"},
+ {g:'rBody',rod:'rPiston',from:[ .39316115,.01941215,-.15347630],to:[ .72190970,.01941215,-.18219036],faces:[.14580,.17080],bore:.036,shell:.045,rodR:[0,.020],signal:"assist"},
+ {g:'tie',rod:'lTie',from:[-.26500002,.02441215,-.30140138],to:[.26500002,.02441215,-.30140138],faces:[.255,.275],bore:.050,shell:.0625,rodR:[.032,.032],signal:"tie"}
 ];
 
 const fullScale=55, ink=window.PressureInk, clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -70,10 +70,19 @@ function steeringFrame(q,look=[0,1,0]){
  const front=Math.hypot(...frontVector)>.0001?nrm(frontVector):[0,1,0];
  return {axis,origin:q.from,front,side:nrm(cross(axis,front)),length:Math.hypot(...sub(q.to,q.from))};
 }
+// REC vector order is sp1, sp2, sph1, sph2. Never permute the source vector itself.
+const steeringPressureGroups=Object.freeze({
+ assist:Object.freeze({offset:2,channels:Object.freeze(['sph1','sph2'])}),
+ tie:Object.freeze({offset:0,channels:Object.freeze(['sp1','sp2'])})
+});
+function steeringPressureGroup(key,p){
+ const {offset,channels}=steeringPressureGroups[key],values=p.slice(offset,offset+2);
+ return {channels,values};
+}
 function steeringProjection(q,p){
  // Assist A: left cap ↔ right rod. Assist B: left rod ↔ right cap.
- // Circuit topology is confirmed; which probe belongs to each circuit still needs calibration.
- const names=q.pair===0?['sp1','sp2']:['sph1','sph2'],samples=mapPair(p[q.pair],p[q.pair+1]);
+ // The displayed association of sph1/sph2 with those A/B circuits is not calibrated.
+ const {channels:names,values}=steeringPressureGroup(q.signal,p),samples=mapPair(...values);
  const order=q.g==='rBody'?[1,0]:[0,1];
  return order.map(i=>({...samples[i],channel:names[i],displaySide:i===0?'A':'B'}));
 }
@@ -90,7 +99,7 @@ function filledBores(st,pressures=[]){
     displaySide:p.displaySide,channel:p.channel,bar,tint,css:ink.css(tint),role:p.role};
   };
   return {piece:q.g,frame,rodPiece:q.rod,boreRadius:q.bore,shellRadius:q.shell,piston:[lo,hi],nominalPiston:[nominalLo,nominalHi],modelStroke:shift,pistonClamped:lo!==nominalLo,
-   chambers:[make(near,lo,q.rodR[0],0),make(hi,far,q.rodR[1],1)],colorReference:{mode:'probe-projection',source,order:q.pair===0?'inboard-outboard':'model-left-right',circuitLayout:q.pair===0?'cross-connected':'tie'},pressureMapped:false};
+   chambers:[make(near,lo,q.rodR[0],0),make(hi,far,q.rodR[1],1)],colorReference:{mode:'probe-projection',source,order:q.signal==='assist'?'inboard-outboard':'model-left-right',circuitLayout:q.signal==='assist'?'cross-connected':'tie'},pressureMapped:false};
  });
 }
 function cutawaySections(a,b,pressures){return filledBores(pose(a,b),pressures);}
@@ -504,6 +513,6 @@ function create(canvas,option={}){
 
  return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,showOil,customized,lastFit,visibleRigs:combinedPreset==='steering'?['steering']:combinedPreset==='suspension'?['suspension']:['steering','suspension'],hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),steeringChambers:()=>lastBores.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
-window.CADRenderer={create,decode,pose,heat,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
+window.CADRenderer={create,decode,pose,heat,steeringPressureGroup,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);
 })();
