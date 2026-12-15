@@ -126,7 +126,7 @@
   });
  }
 
- // One absolute value scale for the visual material, independent of pair ranking and readout bar length.
+ // A fixed scale for the pressure values supplied by each view; no assumption about gauge/absolute reference.
  const oilScale=110,oilAnchors=['#C1AA75','#A98A54','#8B6939'].map(rgb).map(lab);
  function oilTone(bar){
   if(!Number.isFinite(bar))return anchor.missing.slice();
@@ -139,6 +139,13 @@
    const color=oilTone(oilBar);
    return {...p,oilBar,tint:color,css:css(color),colorMode:'absolute-oil'};
   });
+ }
+ // Unknown chamber mapping: same measured group mean in both chambers.
+ // Insufficient data must never be styled as low pressure or treated as zero.
+ function oilCircuitMean(a,b){
+  if(!Number.isFinite(a)||!Number.isFinite(b))return null;
+  const bar=(a+b)*.5,tint=oilTone(bar);
+  return {bar,tint,css:css(tint)};
  }
  const oilTimeConstant=.09;
  function oilFilter(source,rows,stride,columns){
@@ -162,5 +169,5 @@
  // Phase depends on replay position, never on display time.
  const oilGLSL='vec3 oilMaterial(vec3 tint,vec3 n,vec3 v,float station,float time,float side,float depth){float facing=abs(dot(n,v));vec3 h=normalize(v+vec3(-.39,.67,.56));float spot=abs(dot(n,h));float broad=pow(spot,12.);float rim=smoothstep(.36,1.,abs(side));float sway=.055*sin(15.0*station)*cos(time*1.40);float u=(side+.31+sway)*4.1;float stripe=exp(-u*u);float ripple=sin(station*27.0)*cos(time*1.52)+.35*sin(station*42.0+.85)*sin(time*.93);vec3 glint=vec3(1.0,.88,.60)*(.060*broad+.095*stripe);return tint*(.76+.13*sqrt(facing)-.16*rim-.11*depth+.020*ripple)+glint;}';
 
- window.PressureInk=Object.freeze({hex,labels,small,bench,corner,pair,entry,tint,css,applyLegend,motion,span,appearance,approach,series,visualPair,oilScale,oilTone,oilPair,oilFilter,oilTimeConstant,applyOilLegend,oilGLSL});
+ window.PressureInk=Object.freeze({hex,labels,small,bench,corner,pair,entry,tint,css,applyLegend,motion,span,appearance,approach,series,visualPair,oilScale,oilTone,oilPair,oilCircuitMean,oilFilter,oilTimeConstant,applyOilLegend,oilGLSL});
 })();

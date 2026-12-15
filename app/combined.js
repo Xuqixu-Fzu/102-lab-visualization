@@ -17,7 +17,7 @@ let renderer=null,parts=null,loader=null,index=initFrame??0,record=search.get('r
  cache={},steering,duration=demo.duration,playing=false,begin=0,base=0,speed=['0.5','2'].includes(search.get('speed'))?Number(search.get('speed')):1,
  preset=sharedView?enumeratedView:search.get('tab')==='suspension'?'suspension':'isometric',last=null;
 let initialOrbit=sharedView?sphereCamera(search.get('cam')):null,checkSample=initFrame!==null&&sampleHint!==null;
-const showOil=$('comboOil'),copyState=$('comboCopyState'),linkFallback=$('comboLinkFallback'),linkField=$('comboLinkField');
+const showOil=$('comboOil'),copyState=$('comboCopyState'),linkFallback=$('comboLinkFallback'),linkField=$('comboLinkField'),oilScale=$('comboSceneOilScale');
 function choose(k){
  record=k;if(!cache[k])cache[k]=new Float64Array(CADRenderer.decode(inputs[k].bytes));steering=cache[k];
 }
@@ -35,8 +35,10 @@ function trace(i,draw=true){
  index=Math.max(0,Math.min(demo.rows-1,Math.round(i)));
  const suspended=demo.sampleAt(index,rig),f=selectFrame(suspended.t),five=rig==='five';
  for(const [i,key] of ['comboSpLabel','comboSphLabel'].entries()){
-  const p=CADRenderer.pressureDisplay.pair(f.pressures[2*i],f.pressures[2*i+1]);
-  for(const [j,e] of [...$(key).querySelectorAll('b')].entries()){
+   const a=f.pressures[2*i],b=f.pressures[2*i+1],p=CADRenderer.pressureDisplay.pair(a,b),mean=PressureInk.oilCircuitMean(a,b);
+  const meanLabel=$(key).querySelector('.rpMean');meanLabel.textContent=mean?mean.bar.toFixed(1):'—';
+  meanLabel.style.setProperty('--chamber-ink',mean?.css??'var(--pressure-missing)');
+  for(const [j,e] of [...$(key).querySelectorAll('.rpValues b')].entries()){
    e.style.setProperty('--chamber-ink',p[j].css);e.textContent=Number.isFinite(p[j].bar)?p[j].bar.toFixed(1):'—';e.title=p[j].label+' · '+e.textContent+' bar';
   }
  }
@@ -62,7 +64,7 @@ function trace(i,draw=true){
   $('comboMM').textContent=suspended.roadMm.toFixed(2);
   $('comboRigState').textContent=phase(suspended.roadVelocity)+' · 悬架缸 '+phase(suspended.midVelocity)+' '+mm(suspended.midRelMm)+' · 负载缸中位';
  }
- // Actual sensor pressures are shown in labeled readouts only; the physical chambers are not mapped.
+ // Raw labels are unchanged; the shared group mean is a visual reference only, not a measured chamber.
  // Mount card values only when the panel is visible, but also fill its initial/seek values.
  if($('comboReadDrawer').open||!playing){
   const p=CADRenderer.pressureDisplay;
@@ -142,7 +144,7 @@ $('comboPlay').onclick=()=>{
 $('comboReset').onclick=()=>{pause();trace(0);};
 $('comboRecord').onchange=()=>{pause();$('comboSourceWarning').hidden=true;choose($('comboRecord').value);trace(index);};
 $('comboSpeed').onchange=()=>{begin=performance.now();base=demo.sampleAt(index,rig).t;speed=Number($('comboSpeed').value);};
-showOil.addEventListener('change',()=>renderer?.showOil(showOil.checked));
+showOil.addEventListener('change',()=>{oilScale.hidden=!showOil.checked;renderer?.showOil(showOil.checked);});
 $('comboCopyFrame').onclick=copyFrame;
 linkField.addEventListener('click',()=>linkField.select());
 clock.max=String(demo.rows-1);clock.oninput=()=>{pause();trace(Number(clock.value));};
@@ -155,8 +157,8 @@ window.combinedController={enter,pause,chooseRig,viewTo};
 window.combinedInspect=()=>({ready:Boolean(renderer&&parts),index,playing,preset,rig,speed,sourceParts:parts?.parts,turnTriangles:renderer?.triangleCount,last,
  movement:last?CADRenderer.suspensionPose(last.suspension):null,
  pressureSections:renderer?.sections(),steeringProbes:renderer?.steeringProbes(),steeringChambers:renderer?.steeringChambers(),
- steeringCutaway:last?CADRenderer.cutawaySections(last.steering.alpha,last.steering.beta):null,
+ steeringCutaway:last?CADRenderer.cutawaySections(last.steering.alpha,last.steering.beta,last.steering.pressures):null,
  cameraCount:1,camera:renderer?.combinedViewInfo(),canvasCount:document.querySelectorAll('#combinedPage .scene canvas').length});
-showOil.checked=search.get('oil')!=='0';$('comboRecord').value=record;$('comboSpeed').value=String(speed);
+showOil.checked=search.get('oil')!=='0';oilScale.hidden=!showOil.checked;$('comboRecord').value=record;$('comboSpeed').value=String(speed);
 applyRig();setViewUI(Boolean(initialOrbit));
 })();

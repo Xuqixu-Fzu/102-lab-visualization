@@ -70,9 +70,10 @@ function steeringFrame(q,look=[0,1,0]){
  const front=Math.hypot(...frontVector)>.0001?nrm(frontVector):[0,1,0];
  return {axis,origin:q.from,front,side:nrm(cross(axis,front)),length:Math.hypot(...sub(q.to,q.from))};
 }
-function filledBores(st){
- const uniform=ink.css(neutralOil);
+function filledBores(st,pressures=[]){
  return sections.map(q=>{
+  const source=q.pair===0?['sp1','sp2']:['sph1','sph2'],mean=ink.oilCircuitMean(pressures[q.pair],pressures[q.pair+1]);
+  const materialTint=mean?.tint??neutralOil;
   const frame=steeringFrame(q),axis2=[frame.axis[0],frame.axis[2]], barrel=st[q.g],rod=st[q.rod];
   const d=rot(sub(rod.s,barrel.s),-barrel.a),shift=dot(axis2,d),nominalLo=q.faces[0]+shift,nominalHi=q.faces[1]+shift;
   const thickness=q.faces[1]-q.faces[0],lo=clamp(nominalLo,.003,frame.length-thickness-.003),hi=lo+thickness;
@@ -82,10 +83,10 @@ function filledBores(st){
    return {start,end,inner,outer,shape:shaft?'annular':'full',volumeM3:Math.PI*(outer**2-inner**2)*L};
   };
   return {piece:q.g,frame,rodPiece:q.rod,boreRadius:q.bore,shellRadius:q.shell,piston:[lo,hi],nominalPiston:[nominalLo,nominalHi],modelStroke:shift,pistonClamped:lo!==nominalLo,
-   chambers:[make(near,lo,q.rodR[0]),make(hi,far,q.rodR[1])],materialCss:uniform,pressureMapped:false};
+   chambers:[make(near,lo,q.rodR[0]),make(hi,far,q.rodR[1])],materialTint,materialCss:ink.css(materialTint),colorReference:{mode:mean?'probe-pair-mean':'unavailable',bar:mean?.bar??null,source},pressureMapped:false};
  });
 }
-function cutawaySections(a,b){return filledBores(pose(a,b));}
+function cutawaySections(a,b,pressures){return filledBores(pose(a,b),pressures);}
 function coaxMesh(frame,lo,hi,outer,inner=0,caps=true){
  const {axis,origin,front,side}=frame,out=[],N=64;
  const normal=t=>plus(mult(front,Math.cos(t)),mult(side,Math.sin(t)));
@@ -421,7 +422,7 @@ function create(canvas,option={}){
    for(const [i,v] of mapPair(p[q.pair],p[q.pair+1]).entries())lastProbe.push({piece:q.g,channel:names[i],bar:v.bar,role:v.role,css:v.css,mode:'readout-only',pressureMapped:false});
   }
   if(showOil&&(both||active==='dynamic')){
-   lastBores=filledBores(ps);
+   lastBores=filledBores(ps,p);
    for(const q of sections){
     const v=ps[q.g],xz=rot(lookLocal,-v.a),frame=steeringFrame(q,[xz[0],e[1],xz[1]]),cut={...frame,range:[0,frame.length,0,2]};
     glazing.set(q.g,{q,frame,cut});
@@ -435,10 +436,10 @@ function create(canvas,option={}){
   });
   if(glass.length){
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-   for(const {piece,chambers} of lastBores){
+   for(const {piece,chambers,materialTint} of lastBores){
     const {frame,q}=glazing.get(piece);
     for(const v of chambers){
-     drawSection(coaxMesh(frame,v.start,v.end,v.outer,v.inner),piece,neutralOil,3,{...frame,radius:q.bore},0,.70);
+     drawSection(coaxMesh(frame,v.start,v.end,v.outer,v.inner),piece,materialTint,3,{...frame,radius:q.bore},0,.70);
     }
    }
    // The imported cylinder skin is transparent through its entire perimeter between the bore ends.

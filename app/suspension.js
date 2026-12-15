@@ -25,18 +25,11 @@ const fiveData=Array.from({length:n},(_,i)=>{
  };
  return {configuration:'five',i,t,loadMm:pose.upperRelativeMm,left:branch('left'),right:branch('right')};
 });
-const ink=window.PressureInk,tones={};
+const ink=window.PressureInk;
+// Demo pressures are smooth model outputs. Use the displayed value, not a lagged surrogate, for oil shade.
 function frameWithOil(frames,idx,five){
- const key=five?'five':'three';
- if(!tones[key]){
-  tones[key]={};
-  for(const side of five?['left','right']:['solo']){
-   const values=Float64Array.from(frames.flatMap(f=>{const v=five?f[side]:f;return [f.t,v.pA,v.pB,v.roadPA,v.roadPB];}));
-   tones[key][side]=ink.oilFilter(values,frames.length,5,[1,2,3,4]);
-  }
- }
- const result=side=>{const v=tones[key][side],k=idx*4;return {mid:[v[k],v[k+1]],road:[v[k+2],v[k+3]]};},f=frames[idx];
- return five?{...f,left:{...f.left,oil:result('left')},right:{...f.right,oil:result('right')}}:{...f,oil:result('solo')};
+ const addOil=f=>({...f,oil:{mid:[f.pA,f.pB],road:[f.roadPA,f.roadPB]}}),f=frames[idx];
+ return five?{...f,left:addOil(f.left),right:addOil(f.right)}:addOil(f);
 }
 const spec={
  three:{

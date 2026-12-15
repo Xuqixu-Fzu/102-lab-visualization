@@ -119,3 +119,8 @@ body{--head:72px;background:var(--base)}
 [data-bench-view=steering] .combinedScene .hint{display:none}
 @media(max-width:640px){.frameTools{gap:8px 10px}.frameStatus{flex-basis:100%}.overviewTools{gap:6px}.overviewTools .seg button{padding-inline:7px}.browseClock small{vertical-align:1px}}
 @media(max-width:365px){.overviewTools .seg button{font-size:11px;padding-inline:5px}.overviewRig button{min-width:33px}}
+
+.sceneOilScale{position:absolute;z-index:3;bottom:47px;right:clamp(14px,2.5vw,36px);display:flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid #546772;border-radius:5px;background:#131f28df;color:#c4d0d5;font:11px/1.1 var(--mono);pointer-events:none}
+.sceneOilScale i{display:block;width:43px;height:5px;border-radius:2px;background:var(--oil-ramp)}
+.recPressure small .rpMean{font-family:var(--mono);margin-left:3px}
+@media(max-width:650px){.sceneOilScale{bottom:46px;right:12px;padding:3px 5px;font-size:9px;gap:4px}.sceneOilScale i{width:33px}}

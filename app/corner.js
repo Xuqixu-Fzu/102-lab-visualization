@@ -212,7 +212,7 @@ function controls(){
  $('play').title=state.playing?'暂停路况':'播放路况';$('play').setAttribute('aria-label',$('play').title);$('play').setAttribute('aria-pressed',String(state.playing));
 }
 // One mapping for the GPU cutaway, legend and the pressure cards.
-const PRESSURE_LIMIT=110,ink=window.PressureInk;
+const ink=window.PressureInk,PRESSURE_LIMIT=ink.oilScale;
 ink.applyOilLegend(document);
 function press(distance,yaw,auto=state.autoSteer,hold=state.hold){
  // At a fixed position, read the same instantaneous demonstration pressure in both directions of scrubbing.
@@ -222,7 +222,7 @@ function press(distance,yaw,auto=state.autoSteer,hold=state.hold){
  const rate=(poseAt(b,steer(b),true).len-poseAt(a,steer(a),true).len)*ROAD_SPEED/(b-a)*1000;
  return window.DemoPressure.pair(rate,45,29,44);
 }
-// The oil material follows absolute bar; relative chamber roles remain instantaneous.
+// The oil material uses the common fixed scale; the rank is based on this exact demo sample.
 function classifyPressures(p){
  const [a,b]=ink.oilPair(p.cap,p.rod),entry=x=>({...x,value:x.bar,status:x.role,color:x.tint});
  return {cap:entry(a),rod:entry(b),scaleBar:[0,PRESSURE_LIMIT],nearDifferenceBar:ink.small,colorMode:'absolute-oil'};
