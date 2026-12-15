@@ -175,7 +175,7 @@ function layout(hall,ground,rig,mounted){
   trunkTags.push([p[0]+lx,p0[1]+.06,p[2]-.094],[t[0]+lx+.075,t0[1]+.065,t[2]-.12]);
  }
  const header=(v,kind)=>v.ports[kind].end;
- const sJoin=[.66,.063,-.47], rJoin=susp(-.40,.067,.74);
+ const sJoin=[.47,.063,-.47], rJoin=susp(-.40,.067,.74);
  for(const [j,k] of ['P','T'].entries()){
   const a=pack(pump1,j),joined=pack(sJoin,j);
   b('steer-bus-'+k,0,'p1Steer',k,[a,[joined[0],a[1],a[2]],[joined[0],joined[1],a[2]],joined]);
@@ -188,7 +188,8 @@ function layout(hall,ground,rig,mounted){
    b(v.id+'-'+k,v.pump,key,k,[a,...via(a,z,i),z],'',v.id);
   }
  }
- const steerPort=(a,z,j)=>{const x=z[0]-.07;return [[x,a[1],a[2]],[x,a[1],z[2]],[x,z[1],z[2]]];};
+ // Rise on the outside of the steering slab before traversing its raised front lip.
+ const steerPort=(a,z,j)=>{const x=.485+j*.057;return [[x,a[1],a[2]],[x,a[1],z[2]],[x,z[1],z[2]]];};
  valveFeed(by.assist,sJoin,'assist',steerPort);
  valveFeed(by.tie,sJoin,'tie',steerPort);
  valveFeed(by.control,pump1,'control',(a,z,i)=>{
@@ -204,31 +205,32 @@ function layout(hall,ground,rig,mounted){
   b(device+'-'+kind,pump,key,kind,[from,...via,anchor],device,valve);
   work.push({id:device+'-'+kind,device,pump,key,kind,port,anchor,valve});
  };
- const pipeUp=(a,t,at)=>[[a[0],at,a[2]],[t[0],at,a[2]],[t[0],at,t[2]],t];
+ const steeringRise=(a,t,lane)=>[[a[0]+.046,a[1],a[2]],[a[0]+.046,lane,a[2]],[t[0],lane,a[2]],[t[0],lane,t[2]],t];
  for(const [j,k] of ['A','B'].entries()){
-  const assist=by.assist,a=header(assist,k),wall=st(-.162-j*.057,.002+j*.066,-.331-j*.058);
-  b('assist-common-'+k,0,'assist',k,[a,...pipeUp(a,wall,a[1]+.018)],'',assist.id);
+  // Clear front volume, then rise well above the steering tie and extend only on its outside.
+  const assist=by.assist,a=header(assist,k),wall=[.773+j*.067,2.139+j*.077,hall.steer[2]-.308-j*.058];
+  b('assist-common-'+k,0,'assist',k,[a,...steeringRise(a,wall,.348+j*.043)],'',assist.id);
   for(const [device,side] of [['assistLeft',-1],['assistRight',1]]){
-   const first=side===1?1-j:j,z=side*(first?.701:.426);
-   const anchor=st(-.315-j*.027,.079+j*.055,z);
-   link(device,0,'assist',k,first,anchor,wall,[[wall[0],wall[1],z],[anchor[0],wall[1],z]],assist.id);
+   const first=side===1?1-j:j,z=side*(first?.683:.532),anchor=st(-.535-j*.022,.267+j*.075,z);
+   link(device,0,'assist',k,first,anchor,wall,[[wall[0],wall[1],anchor[2]],[anchor[0],wall[1],anchor[2]]],assist.id);
   }
-  const tie=by.tie,t=header(tie,k),wallTie=st(-.167-j*.057,.014+j*.070,.300+j*.059);
-  const anchor=st(-.319-j*.024,.083+j*.061,j?.217:-.213);
-  link('tie',0,'tie',k,j,anchor,t,[...pipeUp(t,wallTie,t[1]+.025),
+  const tie=by.tie,t=header(tie,k),wallTie=[.633+j*.064,2.033+j*.053,hall.steer[2]+.297+j*.063];
+  const anchor=st(-.58-j*.025,.225+j*.052,j?.228:-.23);
+  link('tie',0,'tie',k,j,anchor,t,[...steeringRise(t,wallTie,.355+j*.046),
    [wallTie[0],wallTie[1],anchor[2]],[anchor[0],wallTie[1],anchor[2]]],tie.id);
  }
  function suspLinks(kind,devices){
   const v=by[kind],load=kind==='load',road=kind==='road';
-  const lane=load?-.685:road?.09:.706, sign=load?-1:1, low=road?.325:.539;
+  const lane=load?-.705:road?.09:.731, sign=load?-1:1, low=road?.482:.539;
   const key=road?'roadValve':kind;
   for(const [j,k] of ['A','B'].entries()){
-   const a=header(v,k),gap=j*.054,trackZ=road?.264+gap:.196+gap;
-   const hub=susp(lane+sign*j*.054,low+j*.047,trackZ);
-   b(kind+'-common-'+k,v.pump,key,k,[a,[a[0],a[1],a[2]-.05],[hub[0],a[1],a[2]-.05],[hub[0],a[1],hub[2]],hub],'',v.id);
+   const a=header(v,k),gap=j*.064,trackZ=.714+gap;
+   const hub=susp(lane+sign*j*.061,low+j*.047,trackZ);
+   const skirt=a[1]+.163+j*.054;
+   b(kind+'-common-'+k,v.pump,key,k,[a,[a[0],a[1],a[2]-.007],[a[0],skirt,a[2]-.007],[a[0],skirt,hub[2]],[hub[0],skirt,hub[2]],hub],'',v.id);
    for(const [device,motion,x,h] of devices){
-    const anchor=susp(x+(j?.031:-.037),h[j],trackZ+.038);
-    const ductY=anchor[1]-(j?.032:.049);
+    const anchor=susp(x+(j?.021:-.026),h[j],.408+j*.034);
+    const ductY=anchor[1];
     const legs=road?[[anchor[0],hub[1],hub[2]],[anchor[0],ductY,hub[2]]]:
      [[hub[0],ductY,hub[2]],[anchor[0],ductY,hub[2]]];
     link(device,v.pump,motion,k,j,anchor,hub,legs,v.id);
@@ -286,8 +288,13 @@ function hoses(plan,ports){
  const slots=Array.from({length:8},()=>[]),metal=[],sleeve=[],connectors=[],lines=[];
  for(const w of plan.work){
   const fit=ports[w.device]?.[w.port];if(!fit)continue;
-  const {seat,normal}=fit, step=(x)=>add(seat,mul(normal,x)),end=step(.074);
-  const reach=Math.hypot(...sub(w.anchor,end)),h1=mix(w.anchor,end,.34),h2=step(.074+Math.min(.088,reach*.45));
+  const {seat,normal}=fit, steers=w.device==='tie'||w.device.startsWith('assist');
+  const steerInside=w.device==='assistLeft'&&w.port===0?-1:w.device==='assistRight'&&w.port===0?1:0;
+  const step=(x)=>add(seat,mul(normal,x)), neck=w.device==='load'&&w.port===1?.106:w.device==='tie'?.100:steerInside?.103:steers?.094:.074, end=step(neck);
+  const reach=Math.hypot(...sub(w.anchor,end));
+  // Leave the fitting along its own outward normal. Steering tails climb before crossing laterally.
+  const h1=steers?[end[0]-.042,w.anchor[1],w.anchor[2]]:mix(w.anchor,end,.30);
+  const h2=steers?point(step(neck+.021),0,steerInside?.011:.062,steerInside*.14):step(neck+Math.min(.078,reach*.41));
   const p=Array.from({length:9},(_,i)=>cubic(w.anchor,h1,h2,end,i/8));
   const v=slots[w.pump*4+kindIndex[w.kind]], r=.013;
   for(let i=1;i<p.length;i++)tube(v,p[i-1],p[i],r,r,7);

@@ -433,10 +433,13 @@ function create(canvas,option={}){
    }
    const steerNames={lBody:'assistLeft',rBody:'assistRight',tie:'tie'};
    for(const q of sections){
-    const base=steeringFrame(q,[0,.60,-.80]),v=ps[q.g];
-    const n=base.front, normalXZ=rot([n[0],n[2]],v.a), normal=[rotSteer[0]*normalXZ[0]+rotSteer[1]*normalXZ[1],n[1],rotSteer[1]*normalXZ[0]-rotSteer[0]*normalXZ[1]];
-    ports[steerNames[q.g]]=[.031,base.length-.031].map(axial=>{
-     const p=plus(plus(base.origin,mult(base.axis,axial)),mult(n,q.shell));
+    const v=ps[q.g],frame=steeringFrame(q,[0,.60,-.80]);
+    ports[steerNames[q.g]]=[.031,frame.length-.031].map((axial,i)=>{
+     // Inner assist ports retain their axial seat and circuit; angle the schematic exit up
+     // to keep the fixture and hose clear of the adjacent tie throughout the replay sweep.
+     const n=i===0&&q.g!=='tie'?steeringFrame(q,[0,1,0]).front:frame.front;
+     const normalXZ=rot([n[0],n[2]],v.a),normal=[rotSteer[0]*normalXZ[0]+rotSteer[1]*normalXZ[1],n[1],rotSteer[1]*normalXZ[0]-rotSteer[0]*normalXZ[1]];
+     const p=plus(plus(frame.origin,mult(frame.axis,axial)),mult(n,q.shell));
      const xz=plus(around([p[0],p[2]],v.p,v.a),v.s);
      return {seat:wSteer([xz[0],p[1],xz[1]]),normal,body:q.g,axial,radius:q.shell,meshHit:true};
     });
