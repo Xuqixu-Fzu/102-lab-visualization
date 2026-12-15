@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=oil10"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=focus11"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -82,7 +82,7 @@
   <div class="benchHeading"><div class="kicker">02 <i></i> TEST BENCH</div><h1>台架总览</h1></div>
   <div class="overviewTools">
    <div class="setting"><span>悬架配置</span><div class="seg overviewRig" role="group" aria-label="悬架配置"><button id="comboRigThree" type="button" aria-pressed="true">三缸</button><button id="comboRigFive" type="button" aria-pressed="false">五缸</button></div></div>
-   <div class="seg overviewView" role="group" aria-label="台架相机"><button id="comboIso" type="button" aria-pressed="true"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5"/></svg>斜视</button><button id="comboFront" type="button" aria-pressed="false">正视</button><button id="comboSuspFocus" type="button" aria-pressed="false">聚焦悬架</button></div>
+   <div class="seg overviewView" role="group" aria-label="台架相机"><button id="comboIso" type="button" aria-pressed="true"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5"/></svg>斜视</button><button id="comboFront" type="button" aria-pressed="false">正视</button><button id="comboSteerFocus" type="button" aria-pressed="false">聚焦转向</button><button id="comboSuspFocus" type="button" aria-pressed="false">聚焦悬架</button></div>
   </div>
  </div>
  <div class="scene combinedScene"><canvas id="comboCanvas" aria-label="同一三维视窗显示转向与悬架台架" tabindex="0"></canvas>
@@ -107,16 +107,20 @@
  </div>
  <div class="overviewControls">
   <div class="transport"><button id="comboPlay" class="play" type="button" aria-label="播放" aria-pressed="false">播放</button><button id="comboReset" class="iconBtn" type="button" title="回到起点" aria-label="回到起点"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 2.4 8.4"/></svg></button></div>
-  <div class="overviewTime"><div class="timeScale"><input type="range" id="comboSeek" aria-label="共用浏览时间" min="0" max="1200" value="0"><div aria-hidden="true"><span>0</span><span>3</span><span>6</span><span>9</span><span>12 s</span></div></div><span><b id="comboTime">0.000</b> s</span></div>
+  <div class="overviewTime"><div class="timeScale"><input type="range" id="comboSeek" aria-label="共用浏览时间" min="0" max="1200" value="0"><div aria-hidden="true"><span>0</span><span>3</span><span>6</span><span>9</span><span>12 s</span></div></div><span class="browseClock"><small>浏览</small><b id="comboTime">0.000</b> s</span></div>
   <label><span>转向记录</span><select id="comboRecord" aria-label="转向记录"><option value="ack">阿克曼 · REC613</option><option value="crab">蟹行 · REC611</option></select></label>
   <label><span>倍速</span><select id="comboSpeed" aria-label="回放倍速"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
  </div>
 </section>
 <details id="comboReadDrawer" class="panel overviewRead">
  <summary><b>读数与压力</b><span id="comboReadSummary">转角、悬架行程与双腔压力</span></summary>
- <label class="overviewOil" for="comboOil"><input id="comboOil" type="checkbox" checked> 显示油液剖面</label>
+ <div class="frameTools"><label class="overviewOil" for="comboOil"><input id="comboOil" type="checkbox" checked> 显示油液剖面</label>
+  <button id="comboCopyFrame" class="copyFrame" type="button"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M15 4H6a2 2 0 0 0-2 2v10"/></svg>复制当前帧</button>
+  <span id="comboCopyState" class="frameStatus" role="status"></span>
+ </div>
+ <div id="comboLinkFallback" class="frameFallback" hidden><label for="comboLinkField">当前帧链接</label><input id="comboLinkField" type="text" readonly spellcheck="false" autocapitalize="off" autocomplete="off"></div>
  <div class="comboReadings overviewReadings">
-  <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
+  <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><div class="frameTimes"><span>浏览时刻 <b id="comboReadClock">—</b></span><span>原记录时间 <b id="comboSourceClock">—</b></span><span id="comboSourceRow" title="只计数据样本，不含 CSV 表头">—</span></div><p id="comboSourceWarning" class="frameWarning" role="status" hidden></p><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
    <p class="overviewNeutral">两个圆形观察窗分别显示相邻两路测点的压力油色，不表示实物腔位。</p>
    <div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div>
   </section>
@@ -180,7 +184,7 @@
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
    await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
-   await load('app/combined.js?v=oil10');
+   await load('app/combined.js?v=focus11');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -190,6 +194,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=oil10"></script><script src="app/renderer.js?v=oil10"></script><script src="app/suspension.js?v=oil10"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=oil10"></script><script src="app/renderer.js?v=focus11"></script><script src="app/suspension.js?v=oil10"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

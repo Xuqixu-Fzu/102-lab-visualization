@@ -105,3 +105,17 @@ body{--head:72px;background:var(--base)}
 
 .overviewOil{display:flex;align-items:center;gap:7px;margin:12px 0;color:#c1d2d7;font-size:12px;cursor:pointer}
 .overviewOil input{accent-color:#71beaf}
+
+.browseClock small{font:10px/1 var(--sans);color:var(--muted);margin-right:6px;vertical-align:2px}
+.frameTools{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}
+.frameTools .overviewOil{margin:0;margin-right:auto;min-height:34px}
+.copyFrame{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:5px 11px;border:1px solid #36535f;border-radius:6px;background:#162731;color:#d6e6ed;font-size:12px;white-space:nowrap;cursor:pointer}
+.copyFrame .icon{width:14px;height:14px}.copyFrame:hover{background:#233b46;border-color:#628793}
+.frameStatus{font-size:11px;color:#a9ceca}.frameStatus:empty{display:none}
+.frameFallback{display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:11px;color:var(--muted)}
+.frameFallback label{white-space:nowrap}.frameFallback input{width:100%;min-width:0;padding:7px 8px;border:1px solid #455e6d;background:#121e27;color:#dcebf0;border-radius:5px;font:11px var(--mono)}
+.frameTimes{display:flex;gap:5px 15px;flex-wrap:wrap;margin:3px 0 9px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.frameTimes b{color:#dce8ef;font-weight:550;font-family:var(--mono)}.frameWarning{font-size:11px;color:#ccaf78!important}
+[data-bench-view=steering] .combinedScene .hint{display:none}
+@media(max-width:640px){.frameTools{gap:8px 10px}.frameStatus{flex-basis:100%}.overviewTools{gap:6px}.overviewTools .seg button{padding-inline:7px}.browseClock small{vertical-align:1px}}
+@media(max-width:365px){.overviewTools .seg button{font-size:11px;padding-inline:5px}.overviewRig button{min-width:33px}}

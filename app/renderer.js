@@ -248,7 +248,7 @@ function create(canvas,option={}){
  let supportMeshes=[],supportBounds=null;
  let suspGrounding=0;
  let suspConfig=null,suspBounds=null,suspDividers={},suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
- let combinedPreset='isometric',lastProbe=[], showOil=true;
+ let combinedPreset='isometric',lastProbe=[],showOil=true,customized=false,lastFit=null;
  let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null],null,0], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
@@ -261,6 +261,10 @@ function create(canvas,option={}){
  const tiles=[];for(let i=-7;i<=6;i++){const x=i*.5;tiles.push(x,-.008,-4.57,0,0,0,x,-.008,1.42,0,0,0)}for(let i=-9;i<=2;i++){const z=i*.5;tiles.push(-3.77,-.008,z,0,0,0,3.39,-.008,z,0,0,0)}
  const lane=upload({g:'fixed',c:'grid',vertices:new Float32Array(tiles)});
  const focusFloor=upload({g:'fixed',c:'grid',vertices:new Float32Array(gridFocus)});
+ const steeringGround=[];
+ for(let x=-1.25;x<=1.26;x+=.25)steeringGround.push(x,-.003,-1.88,0,0,0,x,-.003,1.88,0,0,0);
+ for(let z=-1.75;z<=1.76;z+=.25)steeringGround.push(-1.34,-.003,z,0,0,0,1.34,-.003,z,0,0,0);
+ const steerFocusFloor=upload({g:'fixed',c:'grid',vertices:new Float32Array(steeringGround)});
  const cutBuffer={g:'fixed',c:'steel',buf:gl.createBuffer(),len:0};
  function draw(a=0,b=0,p=[null,null,null,null],oilBar=null,recordTime=0){args=[a,b,p,oilBar,recordTime];
 
@@ -269,20 +273,23 @@ function create(canvas,option={}){
   gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
   const e=[Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)], rr=nrm(cross([0,1,0],e)), up=nrm(cross(e,rr));
   gl.uniform3fv(u.right,rr);gl.uniform3fv(u.up,up);gl.uniform3fv(u.eye,e);gl.uniform3fv(u.center,center);
-  const ar=w/h,focus=active===combinedScene&&combinedPreset==='suspension',steerLayout=[hall.steer[0],steerGrounding,hall.steer[2]],suspLayout=[hall.susp[0],suspGrounding,hall.susp[2]];
+  const ar=w/h,focus=active===combinedScene&&combinedPreset==='suspension',steerOnly=active===combinedScene&&combinedPreset==='steering',steerLayout=[hall.steer[0],steerGrounding,hall.steer[2]],suspLayout=[hall.susp[0],suspGrounding,hall.susp[2]];
   const rotSteer=[Math.cos(hall.steerYaw),Math.sin(hall.steerYaw)];
   const wSteer=p=>[steerLayout[0]+rotSteer[0]*p[0]+rotSteer[1]*p[2],steerLayout[1]+p[1],steerLayout[2]+rotSteer[1]*p[0]-rotSteer[0]*p[2]];
   const steerBox={min:[supportBounds?.min[0]??-1.65,supportBounds?.min[1]??-.7,-1.08],max:[supportBounds?.max[0]??1.65,.85,1.08]};
   const corners=(b,to)=>[b.min[0],b.max[0]].flatMap(x=>[b.min[1],b.max[1]].flatMap(y=>[b.min[2],b.max[2]].map(z=>sub(to([x,y,z]),center))));
   let spanX=2*zoom/span*Math.min(1,1.40/ar),spanY=spanX*ar,viewCenter=center;
   if(active===combinedScene){
-   const points=corners(suspBounds,p=>plus(p,suspLayout));
+   const points=steerOnly?[]:corners(suspBounds,p=>plus(p,suspLayout));
    if(!focus)points.push(...corners(steerBox,wSteer));
    const xx=points.map(q=>dot(rr,q)),yy=points.map(q=>dot(up,q));
    const midX=(Math.min(...xx)+Math.max(...xx))*.5,midY=(Math.min(...yy)+Math.max(...yy))*.5;
    const ex=(Math.max(...xx)-Math.min(...xx))*.5,ey=(Math.max(...yy)-Math.min(...yy))*.5;
-   viewCenter=plus(center,plus(mult(rr,midX),mult(up,midY)));
-   spanX=zoom*Math.min((focus?.79:.87)/ex,(focus?.84:.87)/(ey*ar));spanY=spanX*ar;
+   const compact=canvas.clientWidth<650;
+   spanX=zoom*Math.min((focus?.79:steerOnly?.91:.87)/ex,(focus?.84:steerOnly?(compact?.74:.86):.87)/(ey*ar));spanY=spanX*ar;
+   const bias=steerOnly?(compact?.056:.025):0;
+   viewCenter=plus(center,plus(mult(rr,midX),mult(up,midY+bias/spanY)));
+   lastFit={minX:.5-.5*spanX*ex,maxX:.5+.5*spanX*ex,minY:.5-.5*spanY*ey+bias*.5,maxY:.5+.5*spanY*ey+bias*.5};
   }
   gl.uniform3fv(u.center,viewCenter);gl.uniform2f(u.sc,spanX,spanY);gl.uniform1f(u.farD,span*6);
   const ps=pose(a,b), both=active===combinedScene, which=(active==='dynamic'||both)?dynamic:staticMeshes[active];
@@ -310,6 +317,12 @@ function create(canvas,option={}){
     label.hidden=!open;if(!open)continue;
     const r=sections[i===0?1:2], e=nrm(sub(r.axis1,r.axis0)),at=plus(r.axis0,mult(e,(r.lo+r.hi)*.5)),u=ps[r.g],xz=plus(around(at,u.p,u.a),u.s),[x,y]=projectWorld(wSteer([xz[0],r.y+.085,xz[1]]));
     const w=canvas.clientWidth,h=canvas.clientHeight,small=w<650,bw=label.offsetWidth,bh=label.offsetHeight;
+    if(steerOnly){
+     // Keep both sensor groups out of the model even on a phone; the names provide attribution.
+     const tx=small?(i===0?12:w-bw-12):(i===0?Math.max(22,lastFit.minX*w-bw-27):Math.min(w-bw-22,lastFit.maxX*w+27));
+     label.style.left=tx+'px';label.style.top=(small?12:Math.round(clamp(h*.18,25,112)))+'px';
+     option.steerLeaders?.[i]?.setAttribute('hidden','');continue;
+    }
     if(x<8||y<8||x>w-8||y>h-8){label.hidden=true;option.steerLeaders?.[i]?.setAttribute("hidden","");continue;}
     if(headY===null)headY=clamp(y-27,36,h-120);
     const tx=small?(i===0?12:w-12-bw):clamp(right+31,12,w-bw-26),ty=small?14:headY+i*57;
@@ -321,6 +334,7 @@ function create(canvas,option={}){
   }
   function rigCaptions(){
    const labels=option.combinedLabels;if(!labels||labels.length!==2)return;
+   if(steerOnly){labels[0].hidden=false;labels[0].style.left='50%';labels[1].hidden=true;return;}
    const marks=[steerLayout,suspLayout].map(v=>{
     const p=[v[0],0,v[2]],d=sub(p,viewCenter);
     return [(d[0]*rr[0]+d[1]*rr[1]+d[2]*rr[2])*spanX,(d[0]*up[0]+d[1]*up[1]+d[2]*up[2])*spanY];
@@ -400,7 +414,10 @@ function create(canvas,option={}){
   if(active!=='dynamic'&&!both){which.forEach(m=>one(m));return;}
   if(both){
    if(focus){lastProbe=[];markSteering(false);option.combinedLabels?.forEach(label=>label.hidden=true);rigOffset=suspLayout;rotRig=[1,0];one(focusFloor,true,[.19,.25,.29]);renderSuspensionScene();return;}
-   one(stage,false,[.24,.255,.265]);one(lane,true,[.35,.37,.38]);
+   if(steerOnly){
+    rigOffset=[steerLayout[0],0,steerLayout[2]];one(steerFocusFloor,true,[.23,.32,.37]);
+    marks?.forEach(label=>label.hidden=true);
+   }else{one(stage,false,[.24,.255,.265]);one(lane,true,[.35,.37,.38]);}
    rigOffset=steerLayout;rotRig=rotSteer;rigFlip=-1;
    supportMeshes.forEach(m=>one(m));
   }else one(grid,true);
@@ -423,14 +440,15 @@ function create(canvas,option={}){
     lastProbe.push({piece:q.g,channel:inputs[i],bar:values[i].bar,oilBar:values[i].oilBar,role:values[i].role,css:values[i].css,mode:'round-interior-oil-port',physicalChamber:false,radiusM:q.r,maxOilRadiusM:q.r*.885,centerM:port.center,portHalfLength:port.axial,sections:data.length/18});
    }
   }
-  if(both){rigOffset=suspLayout;rotRig=[1,0];rigFlip=1;renderSuspensionScene();rigCaptions();markSteering(true);}
+  if(both){if(!steerOnly){rigOffset=suspLayout;rotRig=[1,0];rigFlip=1;renderSuspensionScene();}markSteering(true);rigCaptions();}
  }
  function view(v){active='dynamic';center=[0,0,0];span=3.87;zoom=1;yaw=v==='top'?Math.PI:2.15;pitch=v==='top'?1.567:.69;if(v==='cutaway'){center=[0,.018,-.243];span=1.70;yaw=2.63;pitch=.78;}draw(...args);}
  function staticView(kind,list,bounds){if(!staticMeshes[kind])staticMeshes[kind]=list.map(upload);active=kind;const lo=bounds&&bounds.min,hi=bounds&&bounds.max;center=lo&&hi?mult(plus(lo,hi),.5):[0,.7,0];span=lo&&hi?Math.max(...sub(hi,lo))*1.68:4;zoom=1;yaw=2.15;pitch=.61;draw(...args);}
  canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointer=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
- canvas.addEventListener('pointermove',e=>{if(!pointer)return;yaw-=(e.clientX-pointer[0])*.007;pitch=Math.max(.08,Math.min(1.567,pitch+(e.clientY-pointer[1])*.006));pointer=[e.clientX,e.clientY];draw(...args);});
+ const orbitChanged=()=>{if(active===combinedScene){customized=true;option.cameraChanged?.();}};
+ canvas.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer[0],dy=e.clientY-pointer[1];if(!dx&&!dy)return;yaw-=dx*.007;pitch=clamp(pitch+dy*.006,.08,1.567);pointer=[e.clientX,e.clientY];orbitChanged();draw(...args);});
  canvas.addEventListener('lostpointercapture',()=>{pointer=null;});
- canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.min(2.8,Math.max(.45,zoom*Math.exp(-e.deltaY*.001)));draw(...args);},{passive:false});
+ canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.45,2.8);orbitChanged();draw(...args);},{passive:false});
  new ResizeObserver(()=>{const dpr=Math.min(2,devicePixelRatio||1);if(canvas.width!==Math.round(canvas.clientWidth*dpr)||canvas.height!==Math.round(canvas.clientHeight*dpr))draw(...args);}).observe(canvas);
 
  function mountSuspension(parts,config) {
@@ -450,26 +468,28 @@ function create(canvas,option={}){
  }
  function drawSuspension(frame){suspFrame=frame;if(active===suspensionStatic)draw(...args);}
 
- function mountCombined(parts,config,preset='isometric',frame,support) {
+ function mountCombined(parts,config,preset='isometric',frame,support,orbit,oil=true) {
   if(support?.length){supportMeshes=support.map(upload);supportBounds=support.bounds;steerGrounding=-supportBounds.min[1];}
   suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];active=combinedScene;
   if(!staticMeshes[suspensionStatic]){staticMeshes[suspensionStatic]=parts.map(upload);suspDividers=estimateDividers(parts,config);}
   // Install the complete first pose before drawing the large paired model once.
   if(frame){suspFrame=frame.suspension;const f=frame.steering;args=[f.alpha,f.beta,f.pressures,f.oilBar,f.time];}
-  viewCombined(preset);
+  showOil=Boolean(oil);viewCombined(preset,orbit);
  }
- function viewCombined(mode='isometric') {
+ function viewCombined(mode='isometric',orbit=null) {
   if(!suspConfig)return;
-  active=combinedScene;combinedPreset=mode;zoom=1;
+  active=combinedScene;combinedPreset=mode;zoom=1;customized=false;
   if(mode==='suspension'){center=plus(mult(plus(suspBounds.min,suspBounds.max),.5),[hall.susp[0],suspGrounding,hall.susp[2]]);span=4.5;yaw=.06;pitch=.12;}
+  else if(mode==='steering'){center=[hall.steer[0],1.28,hall.steer[2]];span=5.5;yaw=-1.30;pitch=.575;}
   else{center=[0,1.26,0];span=7.9;yaw=mode==='front'?-1.47:-.725;pitch=mode==='front'?.23:.42;}
+  if(orbit){({yaw,pitch,zoom}=orbit);customized=true;}
   draw(...args);
  }
  function drawCombined(alpha,beta,pressures,demo,oilBar,recordTime){
   suspFrame=demo;if(active===combinedScene)draw(alpha,beta,pressures,oilBar,recordTime);
  }
 
- return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,showOil,hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
+ return {draw,view,staticView,pose,heat,mountCombined,viewCombined,drawCombined,showOil(value){showOil=Boolean(value);draw(...args);},combinedViewInfo:()=>({steerLowestY:steerMin+steerGrounding,suspLowestY:suspBounds?.min[1]+suspGrounding,steerGrounding,suspGrounding,yaw,pitch,zoom,showOil,customized,lastFit,visibleRigs:combinedPreset==='steering'?['steering']:combinedPreset==='suspension'?['suspension']:['steering','suspension'],hall,supportParts:supportMeshes.length,supportBounds}),steeringProbes:()=>lastProbe.slice(),sections:()=>suspConfig?suspensionSections(suspConfig,suspFrame,suspDividers):[],mountSuspension,viewSuspension,drawSuspension,isStatic:()=>active!=='dynamic',triangleCount:dynamic.reduce((t,m)=>t+m.len/3,0)};
 }
 window.CADRenderer={create,decode,pose,heat,cutawayStates,cutawaySections,tieLengthDelta,suspensionPose,dualSuspensionGeometry,pressureDisplay};
 if(typeof document!=='undefined')pressureDisplay.applyLegend(document);
