@@ -72,16 +72,16 @@ function steeringFrame(q,look=[0,1,0]){
 }
 // REC vector order is sp1, sp2, sph1, sph2. Never permute the source vector itself.
 const steeringPressureGroups=Object.freeze({
- assist:Object.freeze({offset:2,channels:Object.freeze(['sph1','sph2'])}),
- tie:Object.freeze({offset:0,channels:Object.freeze(['sp1','sp2'])})
+ assist:Object.freeze({indices:Object.freeze([1,0]),channels:Object.freeze(['sp2','sp1']),basis:'record-motion-inferred'}),
+ tie:Object.freeze({indices:Object.freeze([2,3]),channels:Object.freeze(['sph1','sph2']),basis:'axial-projection'})
 });
 function steeringPressureGroup(key,p){
- const {offset,channels}=steeringPressureGroups[key],values=p.slice(offset,offset+2);
- return {channels,values};
+ const {indices,channels,basis}=steeringPressureGroups[key],values=indices.map(i=>p[i]);
+ return {channels,values,basis};
 }
 function steeringProjection(q,p){
- // Assist A: left cap ↔ right rod. Assist B: left rod ↔ right cap.
- // The displayed association of sph1/sph2 with those A/B circuits is not calibrated.
+ // Assist A (sp2): left cap ↔ right rod. Assist B (sp1): left rod ↔ right cap.
+ // A/B polarity is inferred from both recorded pressure pairs and CAD motion, not field port tracing.
  const {channels:names,values}=steeringPressureGroup(q.signal,p),samples=mapPair(...values);
  const order=q.g==='rBody'?[1,0]:[0,1];
  return order.map(i=>({...samples[i],channel:names[i],displaySide:i===0?'A':'B'}));
@@ -99,7 +99,7 @@ function filledBores(st,pressures=[]){
     displaySide:p.displaySide,channel:p.channel,bar,tint,css:ink.css(tint),role:p.role};
   };
   return {piece:q.g,frame,rodPiece:q.rod,boreRadius:q.bore,shellRadius:q.shell,piston:[lo,hi],nominalPiston:[nominalLo,nominalHi],modelStroke:shift,pistonClamped:lo!==nominalLo,
-   chambers:[make(near,lo,q.rodR[0],0),make(hi,far,q.rodR[1],1)],colorReference:{mode:'probe-projection',source,order:q.signal==='assist'?'inboard-outboard':'model-left-right',circuitLayout:q.signal==='assist'?'cross-connected':'tie'},pressureMapped:false};
+   chambers:[make(near,lo,q.rodR[0],0),make(hi,far,q.rodR[1],1)],colorReference:{mode:'probe-projection',source,order:q.signal==='assist'?'inboard-outboard':'model-left-right',circuitLayout:q.signal==='assist'?'cross-connected':'tie',basis:steeringPressureGroups[q.signal].basis},pressureMapped:false};
  });
 }
 function cutawaySections(a,b,pressures){return filledBores(pose(a,b),pressures);}

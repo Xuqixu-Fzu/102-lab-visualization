@@ -58,7 +58,7 @@ function trace(i,draw=true){
  const shown=pair[0].role==='high'?'A':pair[1].role==='high'?'B':null;
  $('comboSteerMotion').textContent='左杆 '+signedSpeed(motion.left)+' · 右杆 '+signedSpeed(motion.right)+
   (motion.active?'。若为主动驱动，'+motion.active+' 路预期高压':'。当前不判定主动高压侧')+
-  (shown?'；原测点投影为 '+shown+' 路较高。':'；原测点压差小。');
+  (shown?'；录波显示 '+shown+' 路较高。':'；原测点压差小。');
  last={clock:suspended.t,steering:f,suspension:suspended,assistMotion:motion};
  clock.value=String(index);clock.style.setProperty('--progress',100*index/(demo.rows-1)+'%');$('comboTime').textContent=suspended.t.toFixed(3);
  $('comboAlpha').textContent=f.alpha.toFixed(2);$('comboBeta').textContent=f.beta.toFixed(2);
