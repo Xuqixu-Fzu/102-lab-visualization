@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=pumps20"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=ports21"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -86,13 +86,14 @@
   </div>
  </div>
  <div id="comboSupplyMonitor" class="supplyMonitor" aria-label="双泵供油示意">
-  <label class="supplyToggle" title="只显示供油示意，从泵到设备；没有测量流量"><input id="comboSupply" type="checkbox" checked> 油路示意</label>
+  <label class="supplyToggle" title="P 供油、T 回油、A/B 换向的示意；没有测量流量"><input id="comboSupply" type="checkbox" checked> 油路示意</label>
   <div class="supplyRead p1" title="P1：悬架控制缸、左右交叉助力缸与中央横拉杆缸。转速引自转向录波 ns，作为运动参考，未验证是 1 号泵轴。">
    <span class="supplyKey">P1</span><b id="comboP1Rpm">—</b><span class="supplyUnit">r/min</span><small>REC ns · 参考</small>
   </div>
   <div class="supplyRead p2" title="P2：负载缸与路况缸。画面转速按合成路况生成，不是实测。">
    <span class="supplyKey">P2</span><b id="comboP2Rpm">—</b><span class="supplyUnit">r/min</span><small>演示转速</small>
   </div>
+  <span class="supplyLegend">P 供油 · T 回油 · A/B 换向示意</span>
  </div>
  <div class="scene combinedScene"><canvas id="comboCanvas" aria-label="同一三维视窗显示转向与悬架台架" tabindex="0"></canvas>
   <div id="comboError" role="status" hidden>正在载入台架模型…</div>
@@ -112,7 +113,7 @@
   </div>
   <span id="steerOilNote" class="steerOilNote" hidden>助力交叉 · 支路按录波推定<br><span id="steerMotionCue">—</span></span>
   <div id="comboSceneOilScale" class="sceneOilScale" aria-label="油色统一压力刻度，0 到 110 bar，从浅到深"><span title="播放或拖动进度查看变色">拖动看油色</span><span>0</span><i aria-hidden="true"></i><span>110 bar</span></div>
-  <div class="supplyTags" aria-hidden="true"><span id="comboP1Tag" class="p1" hidden>P1</span><span id="comboP2Tag" class="p2" hidden>P2</span></div>
+  <div class="supplyTags" aria-hidden="true"><span id="comboP1Tag" class="p1" hidden>P1</span><span id="comboP2Tag" class="p2" hidden>P2</span><span class="p1 trunk" data-trunk hidden>P</span><span class="p1 trunk return" data-trunk hidden>T</span><span class="p2 trunk" data-trunk hidden>P</span><span class="p2 trunk return" data-trunk hidden>T</span></div>
   <div class="rigPills"><span id="comboTagSteer" title="助力缸交叉互联，同一支路同色；测点归属按录波与 CAD 伸缩对照推定，尚未核对实物接管。">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
@@ -150,7 +151,7 @@
   </section>
  </div>
  <div class="comboPressureLegend"><div class="pressureTones" aria-label="角单元与台架共用的固定油色刻度，0 到 110 bar"><i class="inkRamp"></i><div class="pressureToneKeys"><span>0</span><span>55</span><span>110 bar</span></div></div><div class="comboAbsScale"><b>统一油色刻度</b>：浅麦至深蜂蜜 · 台架小条单独量程 0–<span data-pmax>55 bar</span>。</div></div>
- <p class="overviewBoundary"><b>双泵供油示意：</b>P1 供悬架控制缸、转向左右交叉助力及中央横拉杆；P2 供负载缸和路况缸。箭头沿示意供油方向，不代表实测流量、缸腔流向或现场布管。P1 转速仅引用转向录波 ns，未核对与 1 号泵轴的对应；P2 转速为演示，转子动画统一减速。</p>
+ <p class="overviewBoundary"><b>双泵油路示意：</b>每组经 P 供油、T 回油至本组油箱；分配阀后，A/B 各接一个随缸筒移动的示意接头。P1 服务悬架控制缸、转向左右交叉助力及中央横拉杆；P2 服务负载缸和路况缸。A/B 箭头按演示位移换向，不代表实测流量、实际接管或阀控制。P1 转速仅引用转向录波 ns，未核对与 1 号泵轴的对应；P2 转速为演示，转子动画统一减速。</p>
  <p class="overviewBoundary">同一压力值对应同一油色刻度；越高越深。转向按测点原值着色，不按运动换组。中央横拉杆读取 sph1 / sph2；交叉助力油路读取 sp1 / sp2。悬架显示各腔演示压力。油液光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
 </details>
 </main>
@@ -196,8 +197,8 @@
   if(booting||window.combinedController)return;
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
-   await Promise.all(['app/pump-rig.js?v=pumps20','assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
-   await load('app/combined.js?v=pumps20');
+   await Promise.all(['app/pump-rig.js?v=ports21','assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
+   await load('app/combined.js?v=ports21');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -207,6 +208,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=pumps20"></script><script src="app/suspension.js?v=dual16"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=ports21"></script><script src="app/suspension.js?v=dual16"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

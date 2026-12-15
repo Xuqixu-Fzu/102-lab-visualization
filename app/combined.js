@@ -44,9 +44,11 @@ function assistMotion(t){
  // Infer a rod-relative velocity cue from neighbouring recorded wheel positions and CAD, not pressure.
  const a=rowAt(t-.075)*8,b=rowAt(t+.075)*8,dt=steering[b]-steering[a];
  if(dt<=0)return {left:0,right:0,tie:0,active:null};
- const p=CADRenderer.pose(steering[a+1],steering[a+2]).strokes,q=CADRenderer.pose(steering[b+1],steering[b+2]).strokes;
- const [left,right]=q.map((x,i)=>(x-p[i])*1000/dt);
- const tie=(CADRenderer.tieLengthDelta(steering[b+1],steering[b+2])-CADRenderer.tieLengthDelta(steering[a+1],steering[a+2]))*1000/dt;
+ const p=CADRenderer.pose(steering[a+1],steering[a+2]),q=CADRenderer.pose(steering[b+1],steering[b+2]);
+ const [left,right]=q.strokes.map((x,i)=>(x-p.strokes[i])*1000/dt);
+ // Axial shift of the same modeled tie piston used by the transparent section; not a measured flow or stroke.
+ const tieShift=s=>Math.cos(s.tie.a)*(s.lTie.s[0]-s.tie.s[0])+Math.sin(s.tie.a)*(s.lTie.s[1]-s.tie.s[1]);
+ const tie=(tieShift(q)-tieShift(p))*1000/dt;
  return {left,right,tie,active:left>3&&right<-3?'A':left<-3&&right>3?'B':null};
 }
 const demoPump={};
@@ -184,7 +186,7 @@ async function enter(focus){
    const script=document.createElement('script');script.src='assets/geometry/suspension-animation.js';script.onload=r;script.onerror=()=>j(Error('悬架几何文件不可用'));document.head.append(script);
   });
   const loaded=await Promise.all([window.loadSuspensionAnimation(),window.loadSteeringSupport?.()??null]);parts=loaded[0];
-  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboAssistLabel'),$('comboTieLabel')],steerLeaders:[$('assistLeader'),$('tieLeader')],steerOilNote:$('steerOilNote'),pumpTags:[$('comboP1Tag'),$('comboP2Tag')],cameraChanged:()=>setViewUI(true)});
+  renderer=CADRenderer.create($('comboCanvas'),{combinedLabels:[$('comboTagSteer'),$('comboTagSusp')],suspLabels:[...document.querySelectorAll('.suspMarker')],steerLabels:[$('comboAssistLabel'),$('comboTieLabel')],steerLeaders:[$('assistLeader'),$('tieLeader')],steerOilNote:$('steerOilNote'),pumpTags:[$('comboP1Tag'),$('comboP2Tag')],pumpTrunkTags:[...document.querySelectorAll('[data-trunk]')],cameraChanged:()=>setViewUI(true)});
   renderer.mountCombined(parts,demo.config,preset,last,loaded[1],initialOrbit,showOil.checked,supplyToggle.checked);
   initialOrbit=null;el.hidden=true;trace(index,false);
  })().catch(e=>{renderer=null;parts=null;el.textContent='CAD 未加载；读数仍可回放。 '+e.message;console.error(e);}).finally(()=>{loader=null;});

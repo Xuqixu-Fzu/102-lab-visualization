@@ -37,18 +37,21 @@ const rpm2=(f,loadV=0)=>{
 };
 function state({recRpm,recTurns,demoRpm,demoTurns,time,playing,frame,motion,loadV}){
  const five=frame.configuration==='five',useP1=Number.isFinite(recRpm)&&recRpm>=0,useP2=Number.isFinite(demoRpm)&&demoRpm>=0;
+ const steerMove=motion.left*motion.right<0?motion.left:0;
+ const workMotion={assist:steerMove,tie:motion.tie,load:five?-loadV:0,
+  ...(five?{midL:frame.left.midVelocity,midR:frame.right.midVelocity,roadL:frame.left.roadVelocity,roadR:frame.right.roadVelocity}:{mid:frame.midVelocity,road:frame.roadVelocity})};
  const loads={
-  steerLeft:amp(motion.left,53),steerRight:amp(motion.right,53),tie:amp(motion.tie,13),
+  assist:amp(steerMove,53),tie:amp(motion.tie,13),
   ...(five?{midL:amp(frame.left.midVelocity,34),midR:amp(frame.right.midVelocity,34),
     roadL:amp(frame.left.roadVelocity,59),roadR:amp(frame.right.roadVelocity,59)}:
    {mid:amp(frame.midVelocity,42),road:amp(frame.roadVelocity,48)}),
   load:five?amp(loadV,21):0
  };
- loads.p1Steer=Math.max(loads.steerLeft,loads.steerRight,loads.tie);
+ loads.p1Steer=Math.max(loads.assist,loads.tie);
  loads.p1Susp=Math.max(loads.mid||0,loads.midL||0,loads.midR||0);
  loads.p1Bus=Math.max(loads.p1Steer,loads.p1Susp);
  loads.p2Bus=Math.max(loads.load,loads.road||0,loads.roadL||0,loads.roadR||0);
- return {rpm:[useP1?recRpm:null,useP2?demoRpm:null],phase:[anglePhase((recTurns||0)*.10),anglePhase((demoTurns||0)*.10)],time,playing,loads,rig:five?'five':'three'};
+ return {rpm:[useP1?recRpm:null,useP2?demoRpm:null],phase:[anglePhase((recTurns||0)*.10),anglePhase((demoTurns||0)*.10)],time,playing,loads,motion:workMotion,rig:five?'five':'three'};
 }
 function motorMeshes(){
  const z=[[],[],[],[],[]];
@@ -82,45 +85,135 @@ function branch(id,pump,key,points,endpoint=false){
  const at=d=>{let i=1;const t=Math.max(0,Math.min(meters.at(-1),d));while(i<p.length-1&&meters[i]<t)i++;return mix(p[i-1],p[i],(t-meters[i-1])/(meters[i]-meters[i-1]||1));};
  return {id,pump,key,p,meters,at,length:meters.at(-1),endpoint};
 }
+const TINTS=[
+ [[.25,.60,.58],[.35,.44,.47],[.28,.52,.51],[.38,.54,.57]],
+ [[.69,.49,.27],[.50,.46,.40],[.56,.43,.29],[.62,.54,.44]]
+];
+const kindIndex={P:0,T:1,A:2,B:3};
+const tankPort=u=>point(u.origin,.34,.265,.51);
 function layout(hall,ground,rig){
- const five=rig==='five',susp=(x,y,z)=>[hall.susp[0]+x,ground[1]+y,hall.susp[2]+z];
- const st=(x,y,z)=>[hall.steer[0]+x,ground[0]+y,hall.steer[2]+z];
- const m1=[-.05,.115,-.48],m2=susp(-.50,.105,1.03),
-       m3=susp(.71,.18,.58),m4=susp(-.71,.13,.64),ms=st(-.92,.071,.01);
- const lines=[];
- const b=(id,pump,key,points,end)=>lines.push(branch(id,pump,key,points,end));
- b('p1-main',0,'p1Bus',[spec[0].port,[.084,.34,.46],[.084,.115,.46],[.084,.115,-.48],m1]);
- b('p1-steer-feed',0,'p1Steer',[m1,[.22,.115,-.48],[.22,.115,-.565],[ms[0],.115,-.565],ms]);
- b('p1-control-feed',0,'p1Susp',[m1,[-.86,.115,-.48],[-.86,.115,-2.35],[m3[0],.115,-2.35],m3]);
- b('p2-main',1,'p2Bus',[spec[1].port,[-1.66,.34,-1.77],[-1.66,.105,-1.77],[-1.66,.105,m2[2]],m2,m4]);
- for(const [id,key,z] of [['assist-left','steerLeft',-.62],['tie','tie',0],['assist-right','steerRight',.62]]){
-  const end=st(-.54,.014,z),base=[ms[0],ms[1],end[2]];
-  b(id,0,key,[ms,base,[base[0],end[1],end[2]],end],true);
+ const five=rig==='five',susp=(x,y,z)=>[hall.susp[0]+x,ground[1]+y,hall.susp[2]+z],st=(x,y,z)=>[hall.steer[0]+x,ground[0]+y,hall.steer[2]+z];
+ const pump1=[.02,.110,-.42],pump2=susp(-.54,.115,1.01);
+ const control=susp(.77,1.16,.59), service=susp(-.83,.43,.67), steer=st(-.91,.096,.025);
+ const lines=[],blocks=[],work=[],trunkTags=[];
+ const b=(id,pump,key,kind,points,station='')=>{const v=branch(id,pump,key,points,Boolean(station));lines.push({...v,kind,station});};
+ const off=(p,k)=>point(p,0,k*.018,k*.123);
+ for(const [i,power] of spec.entries()){
+  const trunk=i?pump2:pump1, p0=off(trunk,0), t0=off(trunk,1), p=power.port,t=tankPort(power);
+  const lead=i?-.050:.11;
+  b('p'+(i+1)+'-supply',i,i?'p2Bus':'p1Bus','P',[p,[p[0]+lead,p[1],p[2]],[p[0]+lead,p0[1],p[2]],[p[0]+lead,p0[1],p0[2]],p0]);
+  b('p'+(i+1)+'-return',i,i?'p2Bus':'p1Bus','T',[t,[t[0]+lead+.10,t[1],t[2]],[t[0]+lead+.10,t0[1],t[2]],[t[0]+lead+.10,t0[1],t0[2]],t0]);
+  trunkTags.push([p[0]+lead,p0[1]+.06,p[2]-.094],[t[0]+lead+.10,t0[1]+.065,t[2]-.12]);
+  blocks.push({p:off(trunk,.5),size:[.14,.077,.237]});
  }
- function control(key,x){
-  const end=susp(x,1.38,.35),rise=[m3[0],end[1],m3[2]];
-  b(key==='mid'?'control':key==='midL'?'control-left':'control-right',0,key,[m3,rise,[end[0],end[1],rise[2]],end],true);
+ function bus(which,key,start,end,via){
+  for(const [j,k] of ['P','T'].entries()){
+   const a=off(start,j),z=off(end,j);
+   b(key+'-'+k,which,key,k,[a,...via(a,z,j),z]);
+  }
+  blocks.push({p:off(end,.5),size:[.16,.143,.312]});
  }
- function road(key,x){
-  const end=susp(x,.58,.43),base=[end[0],m4[1],m4[2]];
-  b(key==='road'?'road':key==='roadL'?'road-left':'road-right',1,key,[m4,base,[base[0],end[1],base[2]],end],true);
+ bus(0,'p1Steer',pump1,steer,(a,z,i)=>[[.26+i*.093,a[1],a[2]],[.26+i*.093,a[1],z[2]],[z[0],a[1],z[2]]]);
+ bus(0,'p1Susp',pump1,control,(a,z,i)=>[[-.83-i*.086,a[1],a[2]],[-.83-i*.086,a[1],-2.24+i*.115],[z[0]+i*.085,a[1],-2.24+i*.115],[z[0]+i*.085,z[1],z[2]]]);
+ bus(1,'p2Bus',pump2,service,(a,z,i)=>[[a[0],a[1],z[2]+.162+i*.085],[z[0]-.116*i,a[1],z[2]+.162+i*.085],[z[0]-.116*i,z[1],z[2]]]);
+ // A/B wires are paired after the valve. Same A passage reaches left cap/right rod.
+ for(const [device,side] of [['assistLeft',-1],['assistRight',1],['tie',0]]){
+  const key=side?'assist':'tie';
+  for(const [j,k] of ['A','B'].entries()){
+   const first=side===1?1-j:j, z=side*(first?.714:.418)+(side?0:first?.21:-.21);
+   const tier=.042+j*.094+(side?0:.105),a=point(steer,j*.046-.027,.042,side*.068+j*.043+(side?0:-.018));
+   const neck=point(a,j*.028+.018,tier-.042,0),anchor=st(-.55+j*.075,.072+j*.105,z);
+   b(device+'-'+k,0,key,k,[a,neck,[neck[0],neck[1],anchor[2]], [anchor[0],neck[1],anchor[2]], anchor],device);
+   work.push({id:device+'-'+k,device,pump:0,key,kind:k,port:first,anchor});
+  }
  }
- if(five){control('midL',-.33);control('midR',.39);road('roadL',-.37);road('roadR',.43);}
- else{control('mid',.035);road('road',.035);}
- const load=susp(.035,2.23,.43);
- b('load',1,'load',[m4,[m4[0],load[1],m4[2]],[load[0],load[1],m4[2]],load],true);
- const pipeV=[[],[],[]];
+ function serviceDevice(device,pump,key,x,h,source,dist=.14){
+  for(const [j,k] of ['A','B'].entries()){
+   const a=point(source,j*dist*.53-.026,.043,.032+j*.094);
+   const y=h[j],z=.64+j*.085,anchor=susp(x+(j?.035:-.055),y,z);
+   const elbow=[a[0],anchor[1],a[2]];
+   b(device+'-'+k,pump,key,k,[a,elbow,[anchor[0],anchor[1],elbow[2]],anchor],device);
+   work.push({id:device+'-'+k,device,pump,key,kind:k,port:j,anchor});
+  }
+ }
+ if(five){
+  serviceDevice('controlLeft',0,'midL',-.34,[1.13,1.48],control);
+  serviceDevice('controlRight',0,'midR',.39,[1.16,1.52],point(control,.07,-.28,-.12));
+  bus(0,'p1Susp',point(control,0,-.01,0),point(control,.07,-.28,-.12),(a,z)=>[[z[0],a[1],a[2]],[z[0],z[1],a[2]]]);
+  serviceDevice('roadLeft',1,'roadL',-.366,[.415,.792],service);
+  serviceDevice('roadRight',1,'roadR',.434,[.415,.792],point(service,-.025,-.17,-.036));
+  bus(1,'p2Bus',service,point(service,-.025,-.17,-.036),(a,z)=>[[z[0]-.08,a[1],a[2]],[z[0]-.08,z[1],a[2]]]);
+ }else{
+  serviceDevice('control',0,'mid',.035,[1.222,1.564],control);
+  serviceDevice('road',1,'road',.035,[.438,.822],service);
+ }
+ serviceDevice('load',1,'load',.035,[2.752,2.390],point(service,-.097,.11,-.05));
+ blocks.push({p:point(service,-.064,.075,-.028),size:[.22,.23,.277]});
+ const slots=Array.from({length:8},()=>[]),solid=[];
  for(const line of lines){
-  const pl=pipeV[line.pump],p=line.p;
-  for(let i=1;i<p.length;i++)tube(pl,p[i-1],p[i],.022,.022,8);
-  if(line.endpoint)box(pipeV[2],p.at(-1),[.067,.082,.072]);
+  const v=slots[line.pump*4+kindIndex[line.kind]],p=line.p;
+  const r=line.kind==='P'||line.kind==='T'?.019:.014;
+  for(let i=1;i<p.length;i++)tube(v,p[i-1],p[i],r,r,8);
  }
- for(const m of [m1,m3,m4,ms])box(pipeV[2],m,[.128,.080,.106]);
- return {lines,meshes:[
-  {vertices:new Float32Array(pipeV[0]),color:spec[0].rail},
-  {vertices:new Float32Array(pipeV[1]),color:spec[1].rail},
-  {vertices:new Float32Array(pipeV[2]),color:[.65,.65,.59]}
- ]};
+ for(const s of blocks){
+  box(solid,s.p,s.size);box(solid,point(s.p,0,s.size[1]*.57,0),[s.size[0]*.78,.024,s.size[2]*.88]);
+ }
+ for(const w of work)box(solid,w.anchor,[.038,.046,.039]);
+ return {lines,work,trunkTags,meshes:[
+  ...slots.map((v,i)=>({vertices:new Float32Array(v),color:TINTS[Math.floor(i/4)][i%4]})),
+  {vertices:new Float32Array(solid),color:[.48,.54,.53]}
+ ].filter(q=>q.vertices.length)};
+}
+function mkTanks(){
+ const shell=[],trim=[];
+ for(const u of spec){
+  const o=tankPort(u);box(shell,point(o,0,-.165,.025),[.265,.201,.34]);
+  box(trim,point(o,0,-.053,.025),[.281,.029,.351]);
+  box(trim,point(o,.079,-.028,.093),[.052,.026,.050]);
+  tube(trim,point(o,0,-.05,0),o,.028,.028,8,true);
+ }
+ return [{vertices:new Float32Array(shell),color:[.35,.40,.40]},{vertices:new Float32Array(trim),color:[.59,.66,.65]}];
+}
+const cubic=(a,b,c,d,t)=>mix(mix(mix(a,b,t),mix(b,c,t),t),mix(mix(b,c,t),mix(c,d,t),t),t);
+function hoses(plan,ports){
+ const slots=Array.from({length:8},()=>[]),metal=[],sleeve=[],connectors=[],lines=[];
+ for(const w of plan.work){
+  const fit=ports[w.device]?.[w.port];if(!fit)continue;
+  const {seat,normal}=fit, step=(x)=>add(seat,mul(normal,x)),end=step(.074);
+  const h1=mix(w.anchor,end,.29),h2=step(.171);
+  const p=Array.from({length:9},(_,i)=>cubic(w.anchor,h1,h2,end,i/8));
+  const v=slots[w.pump*4+kindIndex[w.kind]], r=.013;
+  for(let i=1;i<p.length;i++)tube(v,p[i-1],p[i],r,r,7);
+  tube(metal,step(-.006),step(.019),.033,.030,10,true);
+  tube(metal,step(.018),step(.042),.026,.026,6,true);
+  tube(sleeve,step(.041),step(.066),.019,.016,8,true);
+  tube(metal,step(.065),end,.017,.015,10,true);
+  const traced=branch('hose-'+w.id,w.pump,w.key,p,true);
+  lines.push({...traced,kind:w.kind,station:w.device});
+  connectors.push({...w,seat,normal,end,body:fit.body,axial:fit.axial,radius:fit.radius,meshHit:fit.meshHit,terminalGap:Math.hypot(...sub(p.at(-1),end))});
+ }
+ return {lines,connectors,packets:[
+  ...slots.map((v,i)=>({vertices:new Float32Array(v),color:TINTS[Math.floor(i/4)][i%4]})),
+  {vertices:new Float32Array(metal),color:[.72,.74,.70]},
+  {vertices:new Float32Array(sleeve),color:[.40,.45,.43]}
+ ].filter(q=>q.vertices.length)};
+}
+function markers(plan,s,hoses=[]){
+ const out=Array.from({length:4},()=>[]),details=[];
+ if(s.playing)for(const path of [...plan.lines,...hoses]){
+  const amount=s.loads[path.key]||0;
+  const dir=path.kind==='P'?1:path.kind==='T'?-1:Math.sign(s.motion[path.key]||0)*(path.kind==='A'?1:-1);
+  if(!(s.rpm[path.pump]>0)||amount<.026||!dir)continue;
+  const stride=path.kind==='P'||path.kind==='T'?.61:.47,head=(s.time*(.91+path.pump*.13))%stride;
+  // Use path arc length for both directions. Supply and return never share a lighting direction.
+  for(let u=head+.082;u<path.length-.055;u+=stride){
+   const d=dir>0?u:path.length-u,p=path.at(d),q=path.at(d-dir*(.054+.075*amount)),t=path.at(d+dir*.036);
+   const v=out[path.pump*2+(dir>0?0:1)];
+   tube(v,q,p,.019,.019,7);tube(v,p,t,.028,.003,7);
+   details.push({branch:path.id,pump:path.pump,kind:path.kind,d,dir,tail:q,tip:t});
+  }
+ }
+ return {packets:out.map((v,i)=>({vertices:new Float32Array(v),color:i%2?[.77,.83,.82]:spec[Math.floor(i/2)].light})),details};
 }
 function rotors(s){
  return spec.map((u,i)=>{
@@ -133,18 +226,5 @@ function rotors(s){
   return {vertices:new Float32Array(buffer),color:u.light};
  });
 }
-function markers(layout,s){
- const out=[[],[]], details=[];
- if(s.playing)for(const branch of layout.lines){
-  const amount=s.loads[branch.key]||0;if(!(s.rpm[branch.pump]>0)||amount<.026)continue;
-  const stride=.64,head=(s.time*(.88+branch.pump*.16))%stride;
-  for(let d=head+.095;d<branch.length-.048;d+=stride){
-   const p=branch.at(d), q=branch.at(Math.max(0,d-.065-.095*amount)),t=branch.at(Math.min(branch.length,d+.044+.022*amount));
-   const v=out[branch.pump];tube(v,q,p,.024,.026,7);tube(v,p,t,.038,.004,7);
-   details.push({branch:branch.id,pump:branch.pump,d,tail:q,tip:t});
-  }
- }
- return {packets:out.map((v,i)=>({vertices:new Float32Array(v),color:spec[i].light})),details};
-}
-window.PumpRig=Object.freeze({spec,state,rpm2,layout,motorMeshes,rotors,markers});
+window.PumpRig=Object.freeze({spec,state,rpm2,layout,motorMeshes,mkTanks,hoses,rotors,markers});
 })();

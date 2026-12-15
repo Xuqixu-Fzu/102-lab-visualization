@@ -240,6 +240,33 @@ function suspensionPose(f){
   midTipY:1.769303083,upperFootY:1.769579411};
 }
 
+// Model fittings are anchored to the imported barrel only. Original CAD has no verified port/pipe registration.
+function suspensionPortSeats(parts,cfg){
+ const seats={},bodySets=Object.fromEntries(parts.filter(m=>m.g?.startsWith('cyl-')&&m.g.endsWith('-body')).map(m=>[m.g,m.vertices]));
+ const front=[-.16,0,1];
+ const load={key:'load',id:'cyl-top',origin:[.034192653,0,0],axis:vertical,lo:2.297,hi:2.839,radius:.081};
+ const names={mid:'control',bottom:'road',leftMid:'controlLeft',rightMid:'controlRight',leftRoad:'roadLeft',rightRoad:'roadRight'};
+ for(const c of [...sectionDefs(cfg),load]){
+  const body=c.id+'-body',m=bodySets[body],n=nrm(sub(front,mult(c.axis,dot(front,c.axis))));
+  const endMargin=c.id.endsWith('-link')?.034:.064,ends=[c.lo+endMargin,c.hi-endMargin];
+  if(c.key==='load')ends.reverse(); // upper load cylinder has a downward-facing rod.
+  seats[names[c.key]||'load']=ends.map(axial=>{
+   const center=plus(c.origin,mult(c.axis,axial));let best=0;
+   // Outer positive ray hit on the actual triangles gives a no-gap contact point.
+   for(let i=0;m&&i<m.length;i+=18){
+    const a=[m[i],m[i+1],m[i+2]],b=[m[i+6],m[i+7],m[i+8]],d=[m[i+12],m[i+13],m[i+14]];
+    const u=sub(b,a),v=sub(d,a),h=cross(n,v),det=dot(u,h);
+    if(Math.abs(det)<1e-10)continue;
+    const w=sub(center,a),x=dot(w,h)/det;if(x<-.00001||x>1.00001)continue;
+    const j=cross(w,u),y=dot(n,j)/det;if(y<-.00001||x+y>1.00001)continue;
+    const t=dot(v,j)/det;if(t>best&&t<.17)best=t;
+   }
+   const radius=best||c.radius;
+   return {seat:plus(center,mult(n,radius)),normal:n,body,axial,radius,meshHit:best>0};
+  });
+ }
+ return seats;
+}
 function create(canvas,option={}){
  const gl=canvas.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL 尚不可用');
  function shader(type,src){const x=gl.createShader(type);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x;}
@@ -259,7 +286,7 @@ function create(canvas,option={}){
  let suspConfig=null,suspBounds=null,suspDividers={},suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
  let combinedPreset='isometric',lastProbe=[],lastBores=[],showOil=true,customized=false,lastFit=null;
  const pumpModel=option.noDefault?null:window.PumpRig,supplyMeshes={};
- let pumpSet=null,supplyFrame=null,supplyVisible=true,lastSupply=null;
+ let pumpSet=null,supplyFrame=null,supplyVisible=true,lastSupply=null,seatTemplates={};
  let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null],0], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
@@ -304,7 +331,7 @@ function create(canvas,option={}){
   }
   gl.uniform3fv(u.center,viewCenter);gl.uniform2f(u.sc,spanX,spanY);gl.uniform1f(u.farD,span*6);
   const showSupply=active===combinedScene&&!focus&&!steerOnly&&supplyVisible&&supplyFrame&&pumpModel;
-  lastSupply=null;option.pumpTags?.forEach(t=>t.hidden=true);
+  lastSupply=null;option.pumpTags?.forEach(t=>t.hidden=true);option.pumpTrunkTags?.forEach(t=>t.hidden=true);
   const ps=pose(a,b), both=active===combinedScene, which=(active==='dynamic'||both)?dynamic:staticMeshes[active];
   let rigOffset=[0,0,0],rotRig=[1,0],rigFlip=1;
   const projectWorld=p=>{const d=sub(p,viewCenter);return [(.5+.5*dot(d,rr)*spanX)*canvas.clientWidth,(.5-.5*dot(d,up)*spanY)*canvas.clientHeight];};
@@ -385,7 +412,7 @@ function create(canvas,option={}){
   function renderSupply(){
    const s=supplyFrame;
    const load=pack=>pack.map(q=>({mesh:upload({...q,g:'fixed'}),color:q.color}));
-   pumpSet??=load(pumpModel.motorMeshes());
+   pumpSet??=load([...pumpModel.motorMeshes(),...pumpModel.mkTanks()]);
    if(!supplyMeshes[s.rig]){
     const plan=pumpModel.layout(hall,[steerGrounding,suspGrounding],s.rig);
     supplyMeshes[s.rig]={plan,meshes:load(plan.meshes)};
@@ -393,8 +420,34 @@ function create(canvas,option={}){
    const {plan,meshes}=supplyMeshes[s.rig];
    rigOffset=[0,0,0];rotRig=[1,0];rigFlip=1;
    for(const {mesh,color} of [...pumpSet,...meshes])one(mesh,false,color);
-   const trace=pumpModel.markers(plan,s);
-   for(const {vertices,color} of [...pumpModel.rotors(s),...trace.packets])if(vertices.length)drawSection(vertices,'fixed',color,false,null);
+   const moving=suspensionPose(suspFrame),ports={};
+   for(const [k,arr] of Object.entries(seatTemplates)){
+    ports[k]=arr.map(f=>{
+     const m=moving.transforms?.[f.body],dz=m?.y??(moving.offsets[f.body]||0);
+     const xy=m?around(f.seat.slice(0,2),m.pivot,m.roll):f.seat.slice(0,2);
+     const normal=m?[...rot(f.normal.slice(0,2),m.roll),f.normal[2]]:f.normal;
+     return {...f,seat:plus([xy[0],xy[1]+dz,f.seat[2]],suspLayout),normal};
+    });
+   }
+   const steerNames={lBody:'assistLeft',rBody:'assistRight',tie:'tie'};
+   for(const q of sections){
+    const base=steeringFrame(q,[0,.60,-.80]),v=ps[q.g];
+    const n=base.front, normalXZ=rot([n[0],n[2]],v.a), normal=[rotSteer[0]*normalXZ[0]+rotSteer[1]*normalXZ[1],n[1],rotSteer[1]*normalXZ[0]-rotSteer[0]*normalXZ[1]];
+    ports[steerNames[q.g]]=[.031,base.length-.031].map(axial=>{
+     const p=plus(plus(base.origin,mult(base.axis,axial)),mult(n,q.shell));
+     const xz=plus(around([p[0],p[2]],v.p,v.a),v.s);
+     return {seat:wSteer([xz[0],p[1],xz[1]]),normal,body:q.g,axial,radius:q.shell,meshHit:true};
+    });
+   }
+   const hose=pumpModel.hoses(plan,ports),trace=pumpModel.markers(plan,s,hose.lines);
+   for(const {vertices,color} of [...hose.packets,...pumpModel.rotors(s),...trace.packets])if(vertices.length)drawSection(vertices,'fixed',color,false,null);
+   const trunkLabels=plan.trunkTags.map((q,i)=>{
+    const [x,y]=projectWorld(q),label=option.pumpTrunkTags?.[i],w=canvas.clientWidth,h=canvas.clientHeight;
+    if(label&&w>670&&x>14&&x<w-14&&y>=25&&y<h-25){
+     label.hidden=false;label.style.left=x+'px';label.style.top=y+'px';
+    }
+    return [x,y];
+   });
    const tags=pumpModel.spec.map((p,i)=>{
     const [x,y]=projectWorld(plus(p.origin,[0,.47,0])),label=option.pumpTags?.[i],w=canvas.clientWidth,h=canvas.clientHeight;
     if(label&&x>14&&x<w-14&&y>=25&&y<h-26){
@@ -402,8 +455,8 @@ function create(canvas,option={}){
     }
     return [x,y];
    });
-   lastSupply={...s,tags,tracers:trace.details,
-    routes:plan.lines.map(({id,pump,key,length,endpoint,p})=>({id,pump,key,length,endpoint,start:p[0],end:p.at(-1)}))};
+   lastSupply={...s,tags,trunkLabels,tracers:trace.details,connectors:hose.connectors,
+    routes:[...plan.lines,...hose.lines].map(({id,pump,key,kind,station,length,endpoint,p})=>({id,pump,key,kind,station,length,endpoint,start:p[0],end:p.at(-1)}))};
   }
 
   function renderSuspensionScene(){
@@ -524,7 +577,7 @@ function create(canvas,option={}){
 
  function mountCombined(parts,config,preset='isometric',frame,support,orbit,oil=true,pumps=true) {
   if(support?.length){supportMeshes=support.map(upload);supportBounds=support.bounds;steerGrounding=-supportBounds.min[1];}
-  suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];active=combinedScene;
+  suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];seatTemplates=suspensionPortSeats(parts,config);active=combinedScene;
   if(!staticMeshes[suspensionStatic]){staticMeshes[suspensionStatic]=parts.map(upload);suspDividers=estimateDividers(parts,config);}
   // Install the complete first pose before drawing the large paired model once.
   if(frame){suspFrame=frame.suspension;supplyFrame=frame.supply??null;const f=frame.steering;args=[f.alpha,f.beta,f.pressures,f.time];}
