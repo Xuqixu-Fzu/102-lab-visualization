@@ -98,12 +98,12 @@
   </div>
   <div class="recordMarkers">
    <svg class="recordLines" aria-hidden="true"><path id="spLeader" hidden></path><path id="sphLeader" hidden></path></svg>
-   <div id="comboSpLabel" class="recPressure" title="助力缸从台架中心向轮端依次投影 A、B。测点到实物腔位尚未标定。" hidden><small>助力缸 · bar</small><div class="rpValues"><span>A·sp1 <b>—</b></span><span>B·sp2 <b>—</b></span></div></div>
+   <div id="comboSpLabel" class="recPressure" title="A：左无杆 ↔ 右有杆；B：左有杆 ↔ 右无杆。sp1/sp2 对两支油路的归属待标定。" hidden><small>助力交叉油路 · bar</small><div class="rpValues"><span>A·sp1 <b>—</b></span><span>B·sp2 <b>—</b></span></div></div>
    <div id="comboSphLabel" class="recPressure" title="横拉杆正视时从左至右投影 A、B；测点到实物腔位尚未标定。" hidden><small>横拉杆缸 · bar</small><div class="rpValues"><span>A·sph1 <b>—</b></span><span>B·sph2 <b>—</b></span></div></div>
   </div>
-  <span id="steerOilNote" class="steerOilNote" hidden>转向：测点投影 · 腔位未标定</span>
+  <span id="steerOilNote" class="steerOilNote" hidden>助力交叉互联 · 测点归属待标定</span>
   <div id="comboSceneOilScale" class="sceneOilScale" aria-label="油色统一压力刻度，0 到 110 bar，从浅到深"><span title="播放或拖动进度查看变色">拖动看油色</span><span>0</span><i aria-hidden="true"></i><span>110 bar</span></div>
-  <div class="rigPills"><span id="comboTagSteer" title="A/B 按原始测点独立着色；实际接管腔位未标定">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
+  <div class="rigPills"><span id="comboTagSteer" title="助力缸交叉互联，同一支路同色；测点归属待标定。">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
  <div class="overviewControls">
@@ -122,7 +122,7 @@
  <div id="comboLinkFallback" class="frameFallback" hidden><label for="comboLinkField">当前帧链接</label><input id="comboLinkField" type="text" readonly spellcheck="false" autocapitalize="off" autocomplete="off"></div>
  <div class="comboReadings overviewReadings">
   <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><div class="frameTimes"><span>浏览时刻 <b id="comboReadClock">—</b></span><span>原记录时间 <b id="comboSourceClock">—</b></span><span id="comboSourceRow" title="只计数据样本，不含 CSV 表头">—</span></div><p id="comboSourceWarning" class="frameWarning" role="status" hidden></p><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
-   <p class="overviewNeutral">两种油色来自各自的测点。A/B 是固定的显示位置：助力缸由内向外示意 sp1 / sp2，横拉杆在正视下由左向右示意 sph1 / sph2。实物接管腔位尚未标定。</p>
+   <p class="overviewNeutral">左右助力缸交叉互联：A 路连左无杆腔与右有杆腔，B 路连左有杆腔与右无杆腔；同一路用同一油色。暂用 sp1 / sp2 示意 A / B，测点归属待标定。横拉杆沿用独立的 sph1 / sph2 显示。</p>
    <div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div>
   </section>
   <section class="comboRead" aria-label="悬架合成演示读数"><div class="overviewReadHead"><b id="comboRigReadTitle">悬架 · 三缸演示</b><span>非实测</span></div>
@@ -139,7 +139,7 @@
   </section>
  </div>
  <div class="comboPressureLegend"><div class="pressureTones" aria-label="角单元与台架共用的固定油色刻度，0 到 110 bar"><i class="inkRamp"></i><div class="pressureToneKeys"><span>0</span><span>55</span><span>110 bar</span></div></div><div class="comboAbsScale"><b>统一油色刻度</b>：浅麦至深蜂蜜 · 台架小条单独量程 0–<span data-pmax>55 bar</span>。</div></div>
- <p class="overviewBoundary">同一压力值对应同一油色刻度；越高越深。转向 A/B 按对应测点原值着色，不代表实物接管腔位；悬架油色按各腔当前演示压力。油液光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
+ <p class="overviewBoundary">同一压力值对应同一油色刻度；越高越深。转向按测点原值着色；助力缸互联关系已确认，测点与实际油路的对应待标定。横拉杆腔位仍为测点投影；悬架显示各腔演示压力。油液光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
 </details>
 </main>
 <main id="cornerPage">
@@ -195,6 +195,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=dual16"></script><script src="app/suspension.js?v=dual16"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=cross17"></script><script src="app/suspension.js?v=dual16"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>

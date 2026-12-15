@@ -70,10 +70,16 @@ function steeringFrame(q,look=[0,1,0]){
  const front=Math.hypot(...frontVector)>.0001?nrm(frontVector):[0,1,0];
  return {axis,origin:q.from,front,side:nrm(cross(axis,front)),length:Math.hypot(...sub(q.to,q.from))};
 }
+function steeringProjection(q,p){
+ // Assist A: left cap ↔ right rod. Assist B: left rod ↔ right cap.
+ // Circuit topology is confirmed; which probe belongs to each circuit still needs calibration.
+ const names=q.pair===0?['sp1','sp2']:['sph1','sph2'],samples=mapPair(p[q.pair],p[q.pair+1]);
+ const order=q.g==='rBody'?[1,0]:[0,1];
+ return order.map(i=>({...samples[i],channel:names[i],displaySide:i===0?'A':'B'}));
+}
 function filledBores(st,pressures=[]){
  return sections.map(q=>{
-  // A is the first axial display segment, not a calibrated sensor-to-port assignment.
-  const source=q.pair===0?['sp1','sp2']:['sph1','sph2'],display=mapPair(pressures[q.pair],pressures[q.pair+1]);
+  const display=steeringProjection(q,pressures),source=display.map(x=>x.channel);
   const frame=steeringFrame(q),axis2=[frame.axis[0],frame.axis[2]], barrel=st[q.g],rod=st[q.rod];
   const d=rot(sub(rod.s,barrel.s),-barrel.a),shift=dot(axis2,d),nominalLo=q.faces[0]+shift,nominalHi=q.faces[1]+shift;
   const thickness=q.faces[1]-q.faces[0],lo=clamp(nominalLo,.003,frame.length-thickness-.003),hi=lo+thickness;
@@ -81,10 +87,10 @@ function filledBores(st,pressures=[]){
   const make=(start,end,shaft,i)=>{
    const inner=shaft?shaft+.00015:0,L=end-start,p=display[i],bar=Number.isFinite(p.bar)?p.bar:null,tint=bar===null?neutralOil:p.tint;
    return {start,end,inner,outer,shape:shaft?'annular':'full',volumeM3:Math.PI*(outer**2-inner**2)*L,
-    displaySide:i===0?'A':'B',channel:source[i],bar,tint,css:ink.css(tint),role:p.role};
+    displaySide:p.displaySide,channel:p.channel,bar,tint,css:ink.css(tint),role:p.role};
   };
   return {piece:q.g,frame,rodPiece:q.rod,boreRadius:q.bore,shellRadius:q.shell,piston:[lo,hi],nominalPiston:[nominalLo,nominalHi],modelStroke:shift,pistonClamped:lo!==nominalLo,
-   chambers:[make(near,lo,q.rodR[0],0),make(hi,far,q.rodR[1],1)],colorReference:{mode:'probe-projection',source,order:q.pair===0?'inboard-outboard':'model-left-right'},pressureMapped:false};
+   chambers:[make(near,lo,q.rodR[0],0),make(hi,far,q.rodR[1],1)],colorReference:{mode:'probe-projection',source,order:q.pair===0?'inboard-outboard':'model-left-right',circuitLayout:q.pair===0?'cross-connected':'tie'},pressureMapped:false};
  });
 }
 function cutawaySections(a,b,pressures){return filledBores(pose(a,b),pressures);}
@@ -418,9 +424,8 @@ function create(canvas,option={}){
   // Original steel ends & rod remain solid. Glass surrounds the original bore, not the pressure readouts.
   const lookLocal=[rotRig[0]*e[0]+rotRig[1]*e[2],rigFlip*(-rotRig[1]*e[0]+rotRig[0]*e[2])],glazing=new Map();
   lastProbe=[];lastBores=[];
-  for(const q of sections){
-   const names=q.pair===0?['sp1','sp2']:['sph1','sph2'];
-   for(const [i,v] of mapPair(p[q.pair],p[q.pair+1]).entries())lastProbe.push({piece:q.g,channel:names[i],bar:v.bar,role:v.role,css:v.css,displaySide:i===0?'A':'B',mode:'probe-projection',pressureMapped:false});
+  for(const q of sections)for(const v of steeringProjection(q,p)){
+   lastProbe.push({piece:q.g,channel:v.channel,bar:v.bar,role:v.role,css:v.css,displaySide:v.displaySide,mode:'probe-projection',pressureMapped:false});
   }
   if(showOil&&(both||active==='dynamic')){
    lastBores=filledBores(ps,p);
