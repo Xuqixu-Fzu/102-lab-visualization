@@ -35,9 +35,7 @@ function trace(i,draw=true){
  index=Math.max(0,Math.min(demo.rows-1,Math.round(i)));
  const suspended=demo.sampleAt(index,rig),f=selectFrame(suspended.t),five=rig==='five';
  for(const [i,key] of ['comboSpLabel','comboSphLabel'].entries()){
-   const a=f.pressures[2*i],b=f.pressures[2*i+1],p=CADRenderer.pressureDisplay.pair(a,b),mean=PressureInk.oilCircuitMean(a,b);
-  const meanLabel=$(key).querySelector('.rpMean');meanLabel.textContent=mean?mean.bar.toFixed(1):'—';
-  meanLabel.style.setProperty('--chamber-ink',mean?.css??'var(--pressure-missing)');
+   const a=f.pressures[2*i],b=f.pressures[2*i+1],p=CADRenderer.pressureDisplay.pair(a,b);
   for(const [j,e] of [...$(key).querySelectorAll('.rpValues b')].entries()){
    e.style.setProperty('--chamber-ink',p[j].css);e.textContent=Number.isFinite(p[j].bar)?p[j].bar.toFixed(1):'—';e.title=p[j].label+' · '+e.textContent+' bar';
   }
@@ -64,12 +62,12 @@ function trace(i,draw=true){
   $('comboMM').textContent=suspended.roadMm.toFixed(2);
   $('comboRigState').textContent=phase(suspended.roadVelocity)+' · 悬架缸 '+phase(suspended.midVelocity)+' '+mm(suspended.midRelMm)+' · 负载缸中位';
  }
- // Raw labels are unchanged; the shared group mean is a visual reference only, not a measured chamber.
+ // A and B label the visual projection only; keep the exact original pressure channels and sample.
  // Mount card values only when the panel is visible, but also fill its initial/seek values.
  if($('comboReadDrawer').open||!playing){
   const p=CADRenderer.pressureDisplay;
-  p.chips($('comboSteerPressure'),['sp1','sp2'],f.pressures.slice(0,2));
-  p.chips($('comboTiePressure'),['sph1','sph2'],f.pressures.slice(2,4));
+  p.chips($('comboSteerPressure'),['A · sp1','B · sp2'],f.pressures.slice(0,2));
+  p.chips($('comboTiePressure'),['A · sph1','B · sph2'],f.pressures.slice(2,4));
   if(five)for(const [s,label] of [['left','Left'],['right','Right']]){
    const b=suspended[s];
    p.chips($('combo'+label+'MidP'),['无杆','有杆'],[b.pA,b.pB],b.oil?.mid);

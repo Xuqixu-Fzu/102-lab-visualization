@@ -63,7 +63,7 @@ dialog{width:min(420px,91vw);border-radius:14px;background:#14212a;border:1px so
 dialog::backdrop{background:#050a0fbc;backdrop-filter:blur(4px)}
 dialog p{font-size:13px;color:#c3d1dc;margin-top:14px;line-height:1.85}
 dialog .iconBtn{margin-left:auto}
-@media(min-width:901px) and (max-height:800px){aside>section{padding-block:15px}.modes{margin:12px 0}.modes button{min-height:31px}.switches{margin-top:10px}.metrics{gap:8px;margin-top:13px}.pRow{margin-top:12px}.noteLink{height:42px}.roadDock{padding-block:12px 8px}.platform{padding-top:8px}.scene-top{top:18px}}
+@media(min-width:901px) and (max-height:890px){aside>section{padding-block:15px}.modes{margin:12px 0}.modes button{min-height:31px}.switches{margin-top:10px}.metrics{gap:8px;margin-top:13px}.pRow{margin-top:12px}.noteLink{height:42px}.roadDock{padding-block:12px 8px}.platform{padding-top:8px}.scene-top{top:18px}}
 @media(min-width:901px) and (max-height:704px){aside>section{padding-block:11px}.metrics{gap:6px;margin-top:10px}.metrics b,.pRow b{font-size:14px}.modes{margin:8px 0}.switches{margin-top:8px}.platform{margin:0}.noteLink{height:38px}.pRow{margin-top:9px}.steer output{font-size:17px}.knob{margin-top:0}.scene-top{top:14px}.platform b{font-size:17px}}
 @media(max-width:1030px){.scene-top,.scene-bottom{left:16px;right:16px}.scene-top h1{font-size:20px}.hint{display:none}.legend{gap:13px}.cams button{padding:0 9px}.callout b{font-size:12px}.callout small{font-size:10px}.stations button em{display:none}.roadDock{gap:12px;padding-inline:17px}.distance{padding-left:12px}}
 @media(max-width:900px){main{display:block;min-height:0}.modelArea{grid-template-rows:clamp(400px,72vw,563px) auto}aside{border:0;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--edge)}aside>section{display:block;padding:22px 24px}.pressure,.noteLink{grid-column:span 2}.readouts{border-left:1px solid var(--edge)}.noteLink{padding-inline:24px}.scene-top{top:18px}.scene-bottom{bottom:13px}.profile{height:41px}}
@@ -73,3 +73,11 @@ dialog .iconBtn{margin-left:auto}
 .legend i.oilRamp{width:54px;height:7px;background:var(--oil-ramp);box-shadow:inset 0 0 0 1px #fff2;flex:none}
 
 .oilSample{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;background:var(--sample-color);box-shadow:inset 0 0 0 1px #fff3;vertical-align:1px}
+.steerPressure{border-top:1px solid var(--edge);padding-top:12px;margin-top:14px}
+.steerPressure h3{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13px;margin:0}
+.steerPressure h3 small{font-weight:400;color:var(--muted);font-size:10px;white-space:nowrap}
+.steerPressurePair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.steerPressurePair>div{min-width:0;padding:5px 6px;border-radius:4px;background:#25323b80}
+.steerPressurePair span{display:block;font-size:10px;line-height:1.4;color:#c0cdd8;white-space:nowrap}
+.steerPressurePair output{display:block;font:500 13px/1.4 var(--mono);color:#eef2f5;margin-top:3px}
+@media(min-width:901px) and (max-height:890px){.steerPressure{padding-top:8px;margin-top:9px}.steerPressurePair{margin-top:5px}}

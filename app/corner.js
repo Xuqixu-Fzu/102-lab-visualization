@@ -25,7 +25,12 @@ void main(){
  float second=pow(max(dot(normalize(card+v),n),0.),56.0);
  vec3 c=uColor.rgb*diffuse+(spec+.8*second)*uShine*vec3(.78,.92,1.)+rim*(.085+.08*max(dot(n,back),0.))*vec3(.6,.84,1.);
  if(uFluid>.5)c=oilMaterial(uColor.rgb,n,v,lens.x,uOilTime,lens.y,0.);
- gl_FragColor=vec4(c,uColor.a);
+ float a=uColor.a;
+ if(uFluid>1.5){
+  c=vec3(.59,.73,.80);
+  a*=gl_FrontFacing?(.40+.6*rim):.16;
+ }
+ gl_FragColor=vec4(c,a);
 }`;
 function shader(k,s){const sh=gl.createShader(k);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
 const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VERT));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -83,6 +88,8 @@ function bevelBar(){
 const cube=boxMesh(),tube=tubeMesh(),sphere=sphereMesh(),bar=bevelBar(),APERTURE=.80;
 const windowMesh=inner=>profileMesh(inner,2*Math.PI-2*APERTURE,APERTURE);
 const wallWindow=windowMesh(.874),capWindow=windowMesh(0),rodWindow=windowMesh(.436);
+const STEER_BORE=.061,STEER_SHELL=.069,STEER_SHAFT=.025,STEER_BORE_START=.125,STEER_BORE_END=.548,STEER_PISTON_HALF=.012;
+const steerCapOil=profileMesh(),steerRodOil=profileMesh((STEER_SHAFT+.00030)/STEER_BORE),clearCylinder=tubeMesh(false,64);
 function gridMesh(step,strong){const v=[],n=[0,1,0];for(let i=-24;i<=24;i++){if((i%4===0)!==strong)continue;const p=i*step;vert(v,[p,0,-5],n);vert(v,[p,0,5],n);vert(v,[-5,0,p],n);vert(v,[5,0,p],n);}return mesh(v,null,gl.LINES);}
 const grid=gridMesh(.25,false),gridBold=gridMesh(.25,true);
 const BUMP=1.22,DIP=3.30,ROAD_END=5.5,ROAD_SPEED=.54;
@@ -193,7 +200,12 @@ function controls(){
   $('strokeOut').textContent=signed(over.strokeDeltaMM);
   const steerStroke=signed(over.steeringCylinder.strokeMM);
   $('steerCylinderOut').textContent=steerStroke;
-  $('tagSteerStroke').textContent=steerStroke;
+  const {cap:a,rod:b}=over.steeringCylinder.pressure;
+  $('tagSteerStroke').textContent='A '+a.bar.toFixed(1)+' · B '+b.bar.toFixed(1)+' bar';
+  for(const [side,v] of [['A',a],['B',b]]){
+   $('steer'+side+'Out').textContent=v.bar.toFixed(1)+' bar';
+   $('steer'+side+'Read').style.setProperty('--sample-color',v.css);
+  }
   $('heightOut').textContent=signed(over.platformErrorMM);
   $('absoluteHeight').textContent='目标 '+BENCH_TOP.toFixed(3)+' m · 当前 '+over.platformTopY.toFixed(3)+' m';
  }
@@ -214,13 +226,22 @@ function controls(){
 // One mapping for the GPU cutaway, legend and the pressure cards.
 const ink=window.PressureInk,PRESSURE_LIMIT=ink.oilScale;
 ink.applyOilLegend(document);
-function press(distance,yaw,auto=state.autoSteer,hold=state.hold){
- // At a fixed position, read the same instantaneous demonstration pressure in both directions of scrubbing.
- if(!hold)return window.DemoPressure.pair(0,32,29,44);
- const da=.018,a=Math.max(0,distance-da),b=Math.min(ROAD_END,distance+da);
- const steer=s=>yaw+(auto?deg(routeSteer(s)-routeSteer(distance)):0);
- const rate=(poseAt(b,steer(b),true).len-poseAt(a,steer(a),true).len)*ROAD_SPEED/(b-a)*1000;
- return window.DemoPressure.pair(rate,45,29,44);
+function demoPressures(distance,yaw,auto=state.autoSteer,hold=state.hold,pose=poseAt(distance,yaw,hold)){
+ // Stick to the selected road station through playback, pause, and either direction of scrub.
+ let vStrut=0,vSteer=0;
+ if(hold||auto){
+  const da=.018,a=Math.max(0,distance-da),b=Math.min(ROAD_END,distance+da);
+  const steer=s=>yaw+(auto?deg(routeSteer(s)-routeSteer(distance)):0);
+  const p=poseAt(a,steer(a),hold),q=poseAt(b,steer(b),hold),rate=ROAD_SPEED/(b-a)*1000;
+  vStrut=(q.len-p.len)*rate;if(auto)vSteer=(q.steerLength-p.steerLength)*rate;
+ }
+ // Neutral is evaluated at this same axle and chassis height, including on uneven road.
+ // The return-to-centre load and automatic motion term are bounded teaching inputs, not measurements.
+ const neutralTip=add([pose.dx,pose.y,0],STEER_ARM),zeroLength=Math.hypot(...sub(neutralTip,pose.rack));
+ const staticStroke=(pose.steerLength-zeroLength)*1000;
+ const bias=29*Math.tanh(staticStroke/25)+7*Math.tanh(vSteer/18);
+ return {strut:window.DemoPressure.pair(vStrut,hold?45:32,29,44),
+  steer:{cap:45+bias,rod:45-bias,velocity:vSteer,staticStrokeMM:staticStroke,mode:auto?'auto':'manual'}};
 }
 // The oil material uses the common fixed scale; the rank is based on this exact demo sample.
 function classifyPressures(p){
@@ -287,29 +308,41 @@ function render(){
  draw(cad.tire,wheel,colors.tire,.055);draw(cad.hub,wheel,colors.hub,.27);
  beam(armRoot,armTip,.062,.070,colors.body,.17);
  const onSteerAxis=u=>rack.map((x,i)=>x+steerAxis[i]*u);
- const gland=onSteerAxis(STEER_BARREL),steerPiston=onSteerAxis(steerLength-STEER_ROD);
- const steerSteel=colors.metal,steerTube=colors.sleeve,steerCap=colors.dark,steerBand=colors.guide;
+
+ const s=steerLength-STEER_ROD,gland=onSteerAxis(STEER_BARREL),steerPiston=onSteerAxis(s);
+ const steerSteel=colors.metal,steerTube=colors.sleeve,steerCap=colors.dark;
+ const demos=demoPressures(distance,d,state.autoSteer,state.hold,P);
+ const steerPressure={...classifyPressures(demos.steer),mode:demos.steer.mode,strokeSpeedMMps:demos.steer.velocity,staticStrokeMM:demos.steer.staticStrokeMM};
+ const steerRanges=[[STEER_BORE_START,s-STEER_PISTON_HALF],[s+STEER_PISTON_HALF,STEER_BORE_END]];
+ gl.uniform1f(U.uOilTime,distance/ROAD_SPEED);
  // The rod and barrel are both aimed from the inner joint to the outer spherical end.
  beam(sh(.830,.875,.310),rack,.127,.102,colors.body,.16);
  fork(rack,1,.116,.056);
  cyl(onSteerAxis(.038),onSteerAxis(.115),.041,steerCap,.15);
- cyl(onSteerAxis(.093),onSteerAxis(.553),.069,steerTube,.24);
+
+ if(state.cutaway){
+  cyl(onSteerAxis(steerRanges[0][0]),onSteerAxis(steerRanges[0][1]),STEER_BORE,steerPressure.cap.color,0,steerCapOil,1,1);
+  cyl(onSteerAxis(steerRanges[1][0]),onSteerAxis(steerRanges[1][1]),STEER_BORE,steerPressure.rod.color,0,steerRodOil,1,1);
+  cyl(onSteerAxis(s-STEER_PISTON_HALF),onSteerAxis(s+STEER_PISTON_HALF),STEER_BORE*.993,colors.guide,.25);
+  cyl(steerPiston,gland,STEER_SHAFT,steerSteel,.40);
+ }else{
+  cyl(onSteerAxis(.093),onSteerAxis(.553),STEER_SHELL,steerTube,.24);
+  cyl(onSteerAxis(.301),onSteerAxis(.316),.0705,colors.guide,.20);
+ }
  cyl(onSteerAxis(.091),onSteerAxis(.126),.077,colors.guide,.24);
  cyl(onSteerAxis(.548),gland,.081,steerCap,.24);
  cyl(onSteerAxis(.570),onSteerAxis(.586),.045,steerSteel,.25);
- cyl(onSteerAxis(.301),onSteerAxis(.316),.0705,steerBand,.20);
  for(const u of [.166,.485]){
   const q=onSteerAxis(u),up=unit(sub([0,1,0],mult(steerAxis,steerAxis[1])));
   cyl(path(q,up,.062),path(q,up,.089),.016,steerCap,.17);
   cyl(path(q,up,.085),path(q,up,.104),.019,steerSteel,.15);
  }
- cyl(gland,path(armTip,steerAxis,-.043),.025,steerSteel,.42);
+ cyl(gland,path(armTip,steerAxis,-.043),STEER_SHAFT,steerSteel,.42);
  cyl(path(armTip,steerAxis,-.072),path(armTip,steerAxis,-.028),.037,steerCap,.21);
  ball(armTip,.043,steerCap,.21);
  cyl(add(armTip,[0,-.053,0]),add(armTip,[0,.053,0]),.022,steerSteel,.21);
- gl.uniform1f(U.uOilTime,distance/ROAD_SPEED);
  // Section drawn along the same axis as both joints, piston, tube and gland.
- const C=u=>path(top,axis,u),q=len-STRUT_ROD,p=press(distance,d),pressure={...classifyPressures(p),strokeSpeedMMps:p.velocity,axis};
+ const C=u=>path(top,axis,u),q=len-STRUT_ROD,p=demos.strut,pressure={...classifyPressures(p),strokeSpeedMMps:p.velocity,axis};
  const cr=pressure.cap.color,br=pressure.rod.color;
  cyl(C(.031),C(.133),.087,colors.dark,.18);
  cyl(C(.098),C(.150),.148,colors.guide,.19);
@@ -328,12 +361,21 @@ function render(){
   cyl(path(mid,e,.126),path(mid,e,.163),.022,colors.dark,.19);
   cyl(path(mid,e,.157),path(mid,e,.175),.019,colors.guide,.23);
  }
+
+ if(state.cutaway){
+  // Pressure-independent glass in the transparent pass. The oil remains within the original barrel envelope.
+  gl.depthMask(false);
+  cyl(onSteerAxis(STEER_BORE_START),onSteerAxis(STEER_BORE_END),STEER_SHELL,[.59,.73,.80],0,clearCylinder,.24,2);
+  gl.depthMask(true);
+ }
  const mid=C(.365), steerNote=onSteerAxis(.33);
  labels([.506,2.210+b,.202],mid,steerNote,[false,tyreOccludes(eye,mid,P,d),tyreOccludes(eye,steerNote,P,d)]);
  over={angle:state.steer,travel:state.travel,wheelPivot:kpin,wheelCenter:tyreCenter,rodLower:joint,pistonY:P.piston[1],barrelCenter:C((STRUT_CAP+STRUT_GLAND)*.5),tieRodStart:rack,tieRodEnd:armTip,width:w,height:h,
    arm:{innerPins,outerPin:lower,linkLengthsM:innerPins.map(x=>Math.hypot(...sub(x,lower))),pivotRadiusM:ARM_RADIUS,swingRad:P.swing,lateralShiftM:dx},
    strut:{topPin:top,lowerPin:joint,piston:P.piston,gland:P.gland,axis,lengthM:len,insertedM:STRUT_GLAND-q,exposedM:len-STRUT_GLAND,capLengthM:q-STRUT_PISTON_HALF-STRUT_CAP,rodLengthM:STRUT_GLAND-q-STRUT_PISTON_HALF},
-   steeringCylinder:{chassisPin:rack,armPin:armTip,rodEnd:armTip,axis:steerAxis,gland,piston:steerPiston,lengthM:steerLength,strokeMM:(steerLength-STEER_NEUTRAL)*1000,rodExposedM:steerLength-STEER_BARREL,insertedM:STEER_BARREL+STEER_ROD-steerLength,barrelLengthM:STEER_BARREL},
+   steeringCylinder:{chassisPin:rack,armPin:armTip,rodEnd:armTip,axis:steerAxis,gland,piston:steerPiston,lengthM:steerLength,strokeMM:(steerLength-STEER_NEUTRAL)*1000,rodExposedM:steerLength-STEER_BARREL,insertedM:STEER_BARREL+STEER_ROD-steerLength,barrelLengthM:STEER_BARREL,pressure:steerPressure,
+    oil:{visible:state.cutaway,mode:'demonstration',boreRadiusM:STEER_BORE,barrelRadiusM:STEER_SHELL,axialRanges:steerRanges,
+     pistonRange:[s-STEER_PISTON_HALF,s+STEER_PISTON_HALF],innerRadiiM:[0,STEER_SHAFT+.00030]}},
    roadDistance:distance,roadProfileAtStationMM:elevation(distance)*1000,contactRoadDeltaMM:(c.roadAt-ROAD_LEVEL)*1000,roadContactWorld:[c.contactX+dx,c.roadAt,c.contactZ],
    contactGapMM:(y+c.vertexY-c.roadAt)*1000,wheelSpinRadians:c.spin,chassisShiftMM:b*1000,strokeDeltaMM:(len-STRUT_NEUTRAL)*1000,strokeLengthM:len,platformTopY:BENCH_TOP+b,platformErrorMM:b*1000,pressure,oil:{visible:state.cutaway,outerRadiusM:STRUT_BORE,rodInnerRadiusM:STRUT_BORE*.436,bodyRadiusM:STRUT_WALL}};
  controls();
@@ -410,7 +452,7 @@ new ResizeObserver(()=>dirty=true).observe(scene);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='corner:pause')stop();});
 window.cornerPressureDebug=(cap,rod)=>classifyPressures({cap,rod});
-window.cornerPressureAtDebug=(distance,angle=routeSteer(distance),auto=true,hold=true)=>{const p=press(distance,deg(angle),auto,hold);return {...classifyPressures(p),strokeSpeedMMps:p.velocity};};
+window.cornerPressureAtDebug=(distance,angle=routeSteer(distance),auto=true,hold=true)=>{const p=demoPressures(distance,deg(angle),auto,hold).strut;return {...classifyPressures(p),strokeSpeedMMps:p.velocity};};
 window.cornerPoseDebug=(distance,steer,hold=true)=>poseAt(distance,deg(steer),hold);
 window.cornerDebug=()=>({state:{...state},model:over,cad:Object.fromEntries(Object.entries(window.CORNER_WHEEL).map(([k,v])=>[k,{name:v.name,triangles:v.triangles}]))});
 function reportHeight(){

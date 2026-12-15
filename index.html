@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><title>102 实验室 · 车辆角单元与台架</title>
-<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=amber15"></head>
+<link rel="stylesheet" href="styles/studio.css"><link rel="stylesheet" href="styles/ui.css?v=dual16"></head>
 <body>
 <header class="pageHead">
  <div class="identity">
@@ -98,12 +98,12 @@
   </div>
   <div class="recordMarkers">
    <svg class="recordLines" aria-hidden="true"><path id="spLeader" hidden></path><path id="sphLeader" hidden></path></svg>
-   <div id="comboSpLabel" class="recPressure" title="两侧助力缸共用 sp1 与 sp2：其当前均值仅用于两腔同色，不是任何一腔的实测压力" hidden><small>助力均值 <b class="rpMean">—</b> bar</small><div class="rpValues"><span>sp1 <b>—</b></span><span>sp2 <b>—</b></span></div></div>
-   <div id="comboSphLabel" class="recPressure" title="sph1 与 sph2 的当前均值用于横拉杆两腔同色，不是任何一腔的实测压力" hidden><small>横拉杆均值 <b class="rpMean">—</b> bar</small><div class="rpValues"><span>sph1 <b>—</b></span><span>sph2 <b>—</b></span></div></div>
+   <div id="comboSpLabel" class="recPressure" title="助力缸从台架中心向轮端依次投影 A、B。测点到实物腔位尚未标定。" hidden><small>助力缸 · bar</small><div class="rpValues"><span>A·sp1 <b>—</b></span><span>B·sp2 <b>—</b></span></div></div>
+   <div id="comboSphLabel" class="recPressure" title="横拉杆正视时从左至右投影 A、B；测点到实物腔位尚未标定。" hidden><small>横拉杆缸 · bar</small><div class="rpValues"><span>A·sph1 <b>—</b></span><span>B·sph2 <b>—</b></span></div></div>
   </div>
-  <span id="steerOilNote" class="steerOilNote" hidden>转向：油色按两点均值，不分腔</span>
+  <span id="steerOilNote" class="steerOilNote" hidden>转向：测点投影 · 腔位未标定</span>
   <div id="comboSceneOilScale" class="sceneOilScale" aria-label="油色统一压力刻度，0 到 110 bar，从浅到深"><span title="播放或拖动进度查看变色">拖动看油色</span><span>0</span><i aria-hidden="true"></i><span>110 bar</span></div>
-  <div class="rigPills"><span id="comboTagSteer" title="转向油色按两测点均值统一示意，不代表任何一腔的实测压力">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
+  <div class="rigPills"><span id="comboTagSteer" title="A/B 按原始测点独立着色；实际接管腔位未标定">转向 · 记录回放</span><span id="comboTagSusp">悬架 · 三缸演示</span></div>
   <div class="hint"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 1ZM12 6v4"/></svg>拖动旋转 · 滚轮缩放</div>
  </div>
  <div class="overviewControls">
@@ -122,7 +122,7 @@
  <div id="comboLinkFallback" class="frameFallback" hidden><label for="comboLinkField">当前帧链接</label><input id="comboLinkField" type="text" readonly spellcheck="false" autocapitalize="off" autocomplete="off"></div>
  <div class="comboReadings overviewReadings">
   <section class="comboRead" aria-label="转向记录读数"><div class="overviewReadHead"><b>转向 · 原始记录</b><span id="comboSrc">—</span></div><div class="frameTimes"><span>浏览时刻 <b id="comboReadClock">—</b></span><span>原记录时间 <b id="comboSourceClock">—</b></span><span id="comboSourceRow" title="只计数据样本，不含 CSV 表头">—</span></div><p id="comboSourceWarning" class="frameWarning" role="status" hidden></p><p>左轮 <strong id="comboAlpha">—</strong>°　右轮 <strong id="comboBeta">—</strong>°</p>
-   <p class="overviewNeutral">助力缸油色取 sp1 / sp2 的均值，横拉杆缸取 sph1 / sph2 的均值。同一缸两腔同色，不代表分腔实测。下面四项为原始测点读数。</p>
+   <p class="overviewNeutral">两种油色来自各自的测点。A/B 是固定的显示位置：助力缸由内向外示意 sp1 / sp2，横拉杆在正视下由左向右示意 sph1 / sph2。实物接管腔位尚未标定。</p>
    <div class="pLabeled"><span>转向缸互联油路</span><div class="pChipGroup" id="comboSteerPressure"></div></div><div class="pLabeled"><span>横拉杆缸</span><div class="pChipGroup" id="comboTiePressure"></div></div>
   </section>
   <section class="comboRead" aria-label="悬架合成演示读数"><div class="overviewReadHead"><b id="comboRigReadTitle">悬架 · 三缸演示</b><span>非实测</span></div>
@@ -139,12 +139,12 @@
   </section>
  </div>
  <div class="comboPressureLegend"><div class="pressureTones" aria-label="角单元与台架共用的固定油色刻度，0 到 110 bar"><i class="inkRamp"></i><div class="pressureToneKeys"><span>0</span><span>55</span><span>110 bar</span></div></div><div class="comboAbsScale"><b>统一油色刻度</b>：浅麦至深蜂蜜 · 台架小条单独量程 0–<span data-pmax>55 bar</span>。</div></div>
- <p class="overviewBoundary">同一压力值对应同一油色刻度；越高越深。转向颜色取两测点均值，测点卡仍显示原值；悬架油色按各腔当前演示压力。油液光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
+ <p class="overviewBoundary">同一压力值对应同一油色刻度；越高越深。转向 A/B 按对应测点原值着色，不代表实物接管腔位；悬架油色按各腔当前演示压力。油液光纹只是材质，不代表流速或流向。悬架油液由金属活塞隔开，有杆腔油液围绕活塞杆；位置用原 CAD 杆端投影估算。转向记录和悬架演示只共享浏览时间。</p>
 </details>
 </main>
 <main id="cornerPage">
  <div class="cornerLoad" id="cornerLoad" role="status"><i></i>正在载入车辆角单元</div>
- <iframe id="cornerFrame" data-entry="corner.html?embed=1&amp;v=amber15" title="车辆角单元模型" loading="eager"></iframe>
+ <iframe id="cornerFrame" data-entry="corner.html?embed=1&amp;v=dual16" title="车辆角单元模型" loading="eager"></iframe>
 </main>
 <script>
 /* The corner opens first, including on disk. Bench bundles are only requested when needed. */
@@ -185,7 +185,7 @@
   booting=true;busy(true);err.hidden=false;err.textContent='正在载入台架模型与转向记录…';
   try{
    await Promise.all(['assets/geometry/geometry.js','data/replays/replay.js','data/replays/replay-ack.js','assets/geometry/suspension-animation.js','assets/geometry/steering-support.js?v=hall7'].map(load));
-   await load('app/combined.js?v=amber15');
+   await load('app/combined.js?v=dual16');
    busy(false);
    if(document.documentElement.dataset.labView==='combined')window.combinedController.enter(window.benchFocus);
    else err.hidden=true;
@@ -195,6 +195,6 @@
  };
 })();
 </script>
-<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=amber15"></script><script src="app/renderer.js?v=amber15"></script><script src="app/suspension.js?v=amber15"></script>
+<script src="app/demo-pressure.js?v=pressure2"></script><script src="app/pressure-ink.js?v=dual16"></script><script src="app/renderer.js?v=dual16"></script><script src="app/suspension.js?v=dual16"></script>
 <script>window.showLabView(new URLSearchParams(location.search).get('tab')||'corner');</script>
 </body></html>
