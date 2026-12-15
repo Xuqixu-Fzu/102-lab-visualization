@@ -4,10 +4,15 @@ const $=id=>document.getElementById(id), dt=.01,end=12,n=Math.round(end/dt)+1;
 const PD=CADRenderer.pressureDisplay, P=[0,PD.max], S=[-30,30];
 const cfg={road:{x:.034192653,z:0,lo:.353,hi:.879,divider:.613,radius:.074},mid:{x:.034192653,z:0,lo:1.152,hi:1.629,divider:1.371,radius:.067}};
 const drive=(v,base,swing,speed)=>window.DemoPressure.pair(v,base,swing,speed);
+// Only bench suspension-control pressures are reversed. Rod velocity still drives flow arrows.
+const controlDrive=(v,base,swing,speed)=>{
+ const {cap,rod}=drive(v,base,swing,speed);
+ return {cap:rod,rod:cap};
+};
 const omega=2*Math.PI/4;
 const threeData=Array.from({length:n},(_,i)=>{
  const t=i*dt,u=omega*t,d=30*Math.sin(u),v=30*omega*Math.cos(u),roadMm=Math.abs(d)<1e-14?0:d;
- const mid=drive(-v,25,12,26),road=drive(v,28,13,26);
+ const mid=controlDrive(-v,25,12,26),road=drive(v,28,13,26);
  return {i,t,mm:roadMm,roadMm,midRelMm:-roadMm,loadMm:0,pA:mid.cap,pB:mid.rod,roadPA:road.cap,roadPB:road.rod,midVelocity:-v,roadVelocity:v};
 });
 const fiveFrame=t=>{
@@ -20,7 +25,7 @@ const fiveData=Array.from({length:n},(_,i)=>{
  const h=.001, before=CADRenderer.suspensionPose(fiveFrame(t-h)),after=CADRenderer.suspensionPose(fiveFrame(t+h));
  const branch=side=>{
   const lo=before.branches[side],hi=after.branches[side];
-  const mv=(hi.relativeMm-lo.relativeMm)/(2*h),rv=(hi.roadMm-lo.roadMm)/(2*h),mid=drive(mv,25,12,15),road=drive(rv,28,13,31);
+  const mv=(hi.relativeMm-lo.relativeMm)/(2*h),rv=(hi.roadMm-lo.roadMm)/(2*h),mid=controlDrive(mv,25,12,15),road=drive(rv,28,13,31);
   return {...frame[side],midRelMm:pose.branches[side].relativeMm,midVelocity:mv,roadVelocity:rv,pA:mid.cap,pB:mid.rod,roadPA:road.cap,roadPB:road.rod};
  };
  return {configuration:'five',i,t,loadMm:pose.upperRelativeMm,left:branch('left'),right:branch('right')};
