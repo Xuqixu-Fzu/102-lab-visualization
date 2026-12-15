@@ -142,6 +142,10 @@ body{--head:72px;background:var(--base)}
 .supplyTags span{position:absolute;transform:translate(-50%,-105%);color:var(--pump-color);background:#0d1921e8;border:1px solid #4f646d;padding:2px 5px;border-radius:3px;font:650 11px/1.05 var(--mono)}
 .supplyTags .trunk{font-size:9px;padding:1px 3px}
 .supplyTags .return{color:#c1cfcd}
+.valveTags{position:absolute;inset:0;z-index:3;pointer-events:none}
+.valveTags span{position:absolute;transform:translate(-50%,-105%);border:1px solid #576e75;border-radius:3px;background:#121e25ec;color:#a9d7ce;padding:1px 4px;font:600 9px/1.15 var(--mono);pointer-events:auto}
+.valveTags .p2{color:#f0cc93;border-color:#776c54}
+@media(max-width:650px){.valveTags span{font-size:8px;padding:1px 3px}}
 .supplyLegend{margin-left:auto;color:#9cafbb;font-size:10px}
 @media(max-width:650px){.supplyLegend{display:none}}
 @media(max-width:650px){

@@ -47,6 +47,18 @@ function state({recRpm,recTurns,demoRpm,demoTurns,time,playing,frame,motion,load
    {mid:amp(frame.midVelocity,42),road:amp(frame.roadVelocity,48)}),
   load:five?amp(loadV,21):0
  };
+ if(five){
+  for(const [ids,k] of [[['midL','midR'],'control'],[['roadL','roadR'],'roadValve']]){
+   const [a,b]=ids, va=Math.abs(workMotion[a])>1?Math.sign(workMotion[a]):0, vb=Math.abs(workMotion[b])>1?Math.sign(workMotion[b]):0;
+   // Shared A/B spool cannot imply opposite routing on two parallel branches.
+   if(va*vb<0){workMotion[a]=workMotion[b]=0;loads[a]=loads[b]=0;}
+   workMotion[k]=(va*vb<0?0:va||vb);
+   loads[k]=Math.max(loads[a],loads[b]);
+  }
+ }else{
+  workMotion.control=workMotion.mid;workMotion.roadValve=workMotion.road;
+  loads.control=loads.mid;loads.roadValve=loads.road;
+ }
  loads.p1Steer=Math.max(loads.assist,loads.tie);
  loads.p1Susp=Math.max(loads.mid||0,loads.midL||0,loads.midR||0);
  loads.p1Bus=Math.max(loads.p1Steer,loads.p1Susp);
@@ -91,77 +103,136 @@ const TINTS=[
 ];
 const kindIndex={P:0,T:1,A:2,B:3};
 const tankPort=u=>point(u.origin,.34,.265,.51);
-function layout(hall,ground,rig){
+const VALVES=[
+ {id:'V1',key:'assist',pump:0,rig:'steering',name:'左右助力缸',x:-.185,z:-.563,width:.222,depth:.190,y:.095},
+ {id:'V2',key:'tie',pump:0,rig:'steering',name:'中央横拉杆缸',x:.185,z:-.563,width:.222,depth:.190,y:.095},
+ {id:'V3',key:'control',pump:0,rig:'suspension',name:'悬架控制缸',x:.615,z:.462,width:.230,depth:.175,y:.255},
+ {id:'V4',key:'road',pump:1,rig:'suspension',name:'路况缸',x:.012,z:.468,width:.230,depth:.175,y:.255},
+ {id:'V5',key:'load',pump:1,rig:'suspension',name:'负载缸',x:-.610,z:.465,width:.230,depth:.175,y:.255},
+];
+function seatAt(parts,x,z,ground){
+ let best=-Infinity;
+ for(const m of parts||[])if(m.g==='fixed'&&m.c==='base'){
+  for(let i=0,v=m.vertices;i<v.length;i+=18){
+   const ax=v[i],ay=v[i+1],az=v[i+2], bx=v[i+6],by=v[i+7],bz=v[i+8],cx=v[i+12],cy=v[i+13],cz=v[i+14];
+   if(x<Math.min(ax,bx,cx)-.0003||x>Math.max(ax,bx,cx)+.0003||z<Math.min(az,bz,cz)-.0003||z>Math.max(az,bz,cz)+.0003)continue;
+   const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-9)continue;
+   const a=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,b=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d;
+   if(a<-.0001||b<-.0001||a+b>1.0001)continue;
+   const y=a*ay+b*by+(1-a-b)*cy+ground;
+   if(y>=-.003&&y<=.37)best=Math.max(best,y);
+  }
+ }
+ return Number.isFinite(best)?best:null;
+}
+function mountValves(hall,ground,suspParts,steerParts){
+ return VALVES.map(s=>{
+  const steer=s.rig==='steering',g=ground[steer?0:1],parts=steer?steerParts:suspParts;
+  const rot=[Math.cos(hall.steerYaw),Math.sin(hall.steerYaw)];
+  const xyz=(x,y,z)=>steer?[hall.steer[0]+rot[0]*x+rot[1]*z,y,hall.steer[2]+rot[1]*x-rot[0]*z]:[hall.susp[0]+x,y,hall.susp[2]+z];
+  const feet=[];
+  for(const a of [-1,1])for(const b of [-1,1]){
+   const x=s.x+a*s.width*.37,z=s.z+b*s.depth*.34,h=seatAt(parts,x,z,g);
+   feet.push({seat:xyz(x,h??s.y,z),contact:h!==null});
+  }
+  const deck=Math.max(...feet.map(f=>f.seat[1])), top=deck+.136;
+  const c=xyz(s.x,deck,s.z);
+  const ports={};
+  for(const [k,xside,zside] of [['P',-1,-1],['T',1,-1],['A',-1,1],['B',1,1]]){
+   const side=steer?zside:-zside,depth=s.depth*.48, x=s.x+xside*s.width*.24;
+   ports[k]={seat:xyz(x,top-.037,s.z+side*depth),end:xyz(x,top-.037,s.z+side*(depth+.035))};
+  }
+  return {...s,c,deck,top,feet,ports,tag:pot(c,0,top-deck+.034,0),dimensions:steer?[s.depth,.13,s.width]:[s.width,.13,s.depth]};
+ });
+}
+const pot=point;
+function layout(hall,ground,rig,mounted){
  const five=rig==='five',susp=(x,y,z)=>[hall.susp[0]+x,ground[1]+y,hall.susp[2]+z],st=(x,y,z)=>[hall.steer[0]+x,ground[0]+y,hall.steer[2]+z];
- const pump1=[.02,.110,-.42],pump2=susp(-.54,.115,1.01);
- const control=susp(.77,1.16,.59), service=susp(-.83,.43,.67), steer=st(-.91,.096,.025);
- const lines=[],blocks=[],work=[],trunkTags=[];
- const b=(id,pump,key,kind,points,station='')=>{const v=branch(id,pump,key,points,Boolean(station));lines.push({...v,kind,station});};
- const off=(p,k)=>point(p,0,k*.018,k*.123);
+ const valves=mounted??mountValves(hall,ground), by=Object.fromEntries(valves.map(v=>[v.key,v]));
+ const pump1=[.02,.103,-.42],pump2=susp(-.54,.104,1.00);
+ const lines=[],work=[],trunkTags=[];
+ const b=(id,pump,key,kind,points,station='',valve='')=>{const v=branch(id,pump,key,points,Boolean(station));lines.push({...v,kind,station,valve});};
+ const off=(p,k)=>point(p,0,k*.016,k*.112);
  for(const [i,power] of spec.entries()){
   const trunk=i?pump2:pump1, p0=off(trunk,0), t0=off(trunk,1), p=power.port,t=tankPort(power);
   const lead=i?-.050:.11;
   b('p'+(i+1)+'-supply',i,i?'p2Bus':'p1Bus','P',[p,[p[0]+lead,p[1],p[2]],[p[0]+lead,p0[1],p[2]],[p[0]+lead,p0[1],p0[2]],p0]);
   b('p'+(i+1)+'-return',i,i?'p2Bus':'p1Bus','T',[t,[t[0]+lead+.10,t[1],t[2]],[t[0]+lead+.10,t0[1],t[2]],[t[0]+lead+.10,t0[1],t0[2]],t0]);
   trunkTags.push([p[0]+lead,p0[1]+.06,p[2]-.094],[t[0]+lead+.10,t0[1]+.065,t[2]-.12]);
-  blocks.push({p:off(trunk,.5),size:[.14,.077,.237]});
  }
- function bus(which,key,start,end,via){
-  for(const [j,k] of ['P','T'].entries()){
-   const a=off(start,j),z=off(end,j);
-   b(key+'-'+k,which,key,k,[a,...via(a,z,j),z]);
+ const header=(v,kind)=>v.ports[kind].end;
+ function bus(v,from,key,via){
+  for(const [i,k] of ['P','T'].entries()){
+   const a=off(from,i),z=header(v,k);
+   b(v.id+'-'+k,v.pump,key,k,[a,...via(a,z,i),z],'',v.id);
   }
-  blocks.push({p:off(end,.5),size:[.16,.143,.312]});
  }
- bus(0,'p1Steer',pump1,steer,(a,z,i)=>[[.26+i*.093,a[1],a[2]],[.26+i*.093,a[1],z[2]],[z[0],a[1],z[2]]]);
- bus(0,'p1Susp',pump1,control,(a,z,i)=>[[-.83-i*.086,a[1],a[2]],[-.83-i*.086,a[1],-2.24+i*.115],[z[0]+i*.085,a[1],-2.24+i*.115],[z[0]+i*.085,z[1],z[2]]]);
- bus(1,'p2Bus',pump2,service,(a,z,i)=>[[a[0],a[1],z[2]+.162+i*.085],[z[0]-.116*i,a[1],z[2]+.162+i*.085],[z[0]-.116*i,z[1],z[2]]]);
- // A/B wires are paired after the valve. Same A passage reaches left cap/right rod.
- for(const [device,side] of [['assistLeft',-1],['assistRight',1],['tie',0]]){
-  const key=side?'assist':'tie';
+ bus(by.assist,pump1,'assist',(a,z,i)=>[[.26+i*.092,a[1],a[2]],[.26+i*.092,a[1],z[2]],[z[0]-.106,a[1],z[2]],[z[0]-.056,z[1],z[2]]]);
+ bus(by.tie,pump1,'tie',(a,z,i)=>[[.35+i*.14,a[1],a[2]+.10],[.35+i*.14,a[1],z[2]],[z[0]-.106,a[1],z[2]],[z[0]-.057,z[1],z[2]]]);
+ bus(by.control,pump1,'control',(a,z,i)=>[[-.82-i*.105,a[1],a[2]],[-.82-i*.105,a[1],z[2]+.17+i*.095],[z[0],a[1],z[2]+.17+i*.095],[z[0],z[1],z[2]+.06]]);
+ bus(by.road,pump2,'roadValve',(a,z,i)=>[[a[0],a[1],z[2]+.173+i*.10],[z[0],a[1],z[2]+.173+i*.10],[z[0],z[1],z[2]+.052]]);
+ bus(by.load,pump2,'load',(a,z,i)=>[[a[0],a[1],z[2]+.288+i*.10],[z[0],a[1],z[2]+.288+i*.10],[z[0],z[1],z[2]+.054]]);
+ const link=(device,pump,key,kind,port,anchor,from,via,valve)=>{
+  b(device+'-'+kind,pump,key,kind,[from,...via,anchor],device,valve);
+  work.push({id:device+'-'+kind,device,pump,key,kind,port,anchor,valve});
+ };
+ for(const [j,k] of ['A','B'].entries()){
+  const v=by.assist,a=header(v,k),top=st(-.73-j*.08,.088+j*.093,-.28+j*.085);
+  b('assist-common-'+k,0,'assist',k,[a,[a[0]+.068,a[1],a[2]],[top[0],.57,a[2]],[top[0],top[1],a[2]],top],'',v.id);
+  for(const [device,side] of [['assistLeft',-1],['assistRight',1]]){
+   const first=side===1?1-j:j,z=side*(first?.714:.418),anchor=st(-.55+j*.075,.072+j*.105,z);
+   link(device,0,'assist',k,first,anchor,top,[[top[0],top[1],anchor[2]],[anchor[0],top[1],anchor[2]]],v.id);
+  }
+  const c=by.tie,h=header(c,k),anchor=st(-.55+j*.075,.075+j*.08,j?.21:-.21);
+  const fixed=[st(-.62-j*.098,0,0)[0],anchor[1]+.10,h[2]+.13+j*.07];
+  link('tie',0,'tie',k,j,anchor,h,[[h[0]+.07,h[1],h[2]], [fixed[0],.55,fixed[2]],fixed,[fixed[0],fixed[1],anchor[2]],[anchor[0],fixed[1],anchor[2]]],c.id);
+ }
+ function suspLinks(kind,devices){
+  const v=by[kind],lane=kind==='load'?-.74:kind==='control'?.76:.17,base=kind==='road'?.335:.58;
+  const key=kind==='road'?'roadValve':kind;
   for(const [j,k] of ['A','B'].entries()){
-   const first=side===1?1-j:j, z=side*(first?.714:.418)+(side?0:first?.21:-.21);
-   const tier=.042+j*.094+(side?0:.105),a=point(steer,j*.046-.027,.042,side*.068+j*.043+(side?0:-.018));
-   const neck=point(a,j*.028+.018,tier-.042,0),anchor=st(-.55+j*.075,.072+j*.105,z);
-   b(device+'-'+k,0,key,k,[a,neck,[neck[0],neck[1],anchor[2]], [anchor[0],neck[1],anchor[2]], anchor],device);
-   work.push({id:device+'-'+k,device,pump:0,key,kind:k,port:first,anchor});
+   const a=header(v,k),gap=j*.092,top=susp(lane+(j>0?.087:0),base+gap,.627+gap);
+   b(kind+'-common-'+k,v.pump,key,k,[a,[a[0],a[1],a[2]-.044],[top[0],a[1]+.062,top[2]],[top[0],top[1],top[2]],top],'',v.id);
+   for(const [device,motion,x,h] of devices){
+    const anchor=susp(x+(j?.035:-.055),h[j],.64+gap);
+    const y=anchor[1]-(j?.015:.075), elbow=[top[0],y,top[2]];
+    link(device,v.pump,motion,k,j,anchor,top,[elbow,[anchor[0],y,elbow[2]]],v.id);
+   }
   }
  }
- function serviceDevice(device,pump,key,x,h,source,dist=.14){
-  for(const [j,k] of ['A','B'].entries()){
-   const a=point(source,j*dist*.53-.026,.043,.032+j*.094);
-   const y=h[j],z=.64+j*.085,anchor=susp(x+(j?.035:-.055),y,z);
-   const elbow=[a[0],anchor[1],a[2]];
-   b(device+'-'+k,pump,key,k,[a,elbow,[anchor[0],anchor[1],elbow[2]],anchor],device);
-   work.push({id:device+'-'+k,device,pump,key,kind:k,port:j,anchor});
-  }
- }
- if(five){
-  serviceDevice('controlLeft',0,'midL',-.34,[1.13,1.48],control);
-  serviceDevice('controlRight',0,'midR',.39,[1.16,1.52],point(control,.07,-.28,-.12));
-  bus(0,'p1Susp',point(control,0,-.01,0),point(control,.07,-.28,-.12),(a,z)=>[[z[0],a[1],a[2]],[z[0],z[1],a[2]]]);
-  serviceDevice('roadLeft',1,'roadL',-.366,[.415,.792],service);
-  serviceDevice('roadRight',1,'roadR',.434,[.415,.792],point(service,-.025,-.17,-.036));
-  bus(1,'p2Bus',service,point(service,-.025,-.17,-.036),(a,z)=>[[z[0]-.08,a[1],a[2]],[z[0]-.08,z[1],a[2]]]);
- }else{
-  serviceDevice('control',0,'mid',.035,[1.222,1.564],control);
-  serviceDevice('road',1,'road',.035,[.438,.822],service);
- }
- serviceDevice('load',1,'load',.035,[2.752,2.390],point(service,-.097,.11,-.05));
- blocks.push({p:point(service,-.064,.075,-.028),size:[.22,.23,.277]});
- const slots=Array.from({length:8},()=>[]),solid=[];
+ suspLinks('control',five?[['controlLeft','midL',-.34,[1.13,1.48]],['controlRight','midR',.39,[1.16,1.52]]]:[['control','mid',.035,[1.222,1.564]]]);
+ suspLinks('road',five?[['roadLeft','roadL',-.366,[.415,.792]],['roadRight','roadR',.434,[.415,.792]]]:[['road','road',.035,[.438,.822]]]);
+ suspLinks('load',[['load','load',.035,[2.752,2.390]]]);
+ const slots=Array.from({length:8},()=>[]),feet=[],bodies=[[],[]],metal=[],bands=[], dark=[];
  for(const line of lines){
   const v=slots[line.pump*4+kindIndex[line.kind]],p=line.p;
-  const r=line.kind==='P'||line.kind==='T'?.019:.014;
+  const r=line.kind==='P'||line.kind==='T'?.018:.013;
   for(let i=1;i<p.length;i++)tube(v,p[i-1],p[i],r,r,8);
  }
- for(const s of blocks){
-  box(solid,s.p,s.size);box(solid,point(s.p,0,s.size[1]*.57,0),[s.size[0]*.78,.024,s.size[2]*.88]);
+ for(const v of valves){
+  const [x,,z]=v.dimensions,d=v.deck,c=v.c;
+  box(feet,[c[0],d+.021,c[2]],[x+.020,.032,z+.018]);
+  for(const f of v.feet){
+   const seat=f.seat;
+   tube(metal,seat,[seat[0],d+.056,seat[2]],.017,.017,8,true);
+   tube(metal,seat,[seat[0],seat[1]+.010,seat[2]],.026,.026,8,true);
+  }
+  box(bodies[v.pump],[c[0],d+.078,c[2]],[x,.092,z]);
+  box(bands,[c[0],d+.125,c[2]],[x*.92,.015,z*.89]);
+  for(const sign of [-1,1]){
+   const way=v.rig==='steering'?[0,0,sign]:[sign,0,0],base=[c[0],d+.082,c[2]];
+   const a=add(base,mul(way,(v.rig==='steering'?z:x)*.37)),b=add(a,mul(way,.054));
+   tube(dark,a,b,.031,.028,12,true);tube(bands,b,add(b,mul(way,.009)),.025,.025,10,true);
+  }
+  for(const [k,p] of Object.entries(v.ports)){
+   tube(metal,p.seat,mix(p.seat,p.end,.57),.021,.021,6,true);
+   tube(metal,mix(p.seat,p.end,.52),p.end,.016,.014,10,true);
+  }
  }
- for(const w of work)box(solid,w.anchor,[.038,.046,.039]);
- return {lines,work,trunkTags,meshes:[
+ // Tee transitions are just the visible bores joining at the same point; there are no extra valve boxes.
+ return {lines,work,trunkTags,valves,meshes:[
   ...slots.map((v,i)=>({vertices:new Float32Array(v),color:TINTS[Math.floor(i/4)][i%4]})),
-  {vertices:new Float32Array(solid),color:[.48,.54,.53]}
+  ...[[feet,[.47,.50,.49]],[bodies[0],[.34,.44,.47]],[bodies[1],[.52,.47,.39]],[bands,[.65,.65,.57]],[dark,[.24,.29,.30]],[metal,[.74,.74,.68]]].map(([v,color])=>({vertices:new Float32Array(v),color}))
  ].filter(q=>q.vertices.length)};
 }
 function mkTanks(){
@@ -189,7 +260,7 @@ function hoses(plan,ports){
   tube(sleeve,step(.041),step(.066),.019,.016,8,true);
   tube(metal,step(.065),end,.017,.015,10,true);
   const traced=branch('hose-'+w.id,w.pump,w.key,p,true);
-  lines.push({...traced,kind:w.kind,station:w.device});
+  lines.push({...traced,kind:w.kind,station:w.device,valve:w.valve});
   connectors.push({...w,seat,normal,end,body:fit.body,axial:fit.axial,radius:fit.radius,meshHit:fit.meshHit,terminalGap:Math.hypot(...sub(p.at(-1),end))});
  }
  return {lines,connectors,packets:[
@@ -226,5 +297,5 @@ function rotors(s){
   return {vertices:new Float32Array(buffer),color:u.light};
  });
 }
-window.PumpRig=Object.freeze({spec,state,rpm2,layout,motorMeshes,mkTanks,hoses,rotors,markers});
+window.PumpRig=Object.freeze({spec,state,rpm2,mountValves,layout,motorMeshes,mkTanks,hoses,rotors,markers});
 })();

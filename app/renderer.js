@@ -286,7 +286,7 @@ function create(canvas,option={}){
  let suspConfig=null,suspBounds=null,suspDividers={},suspFrame={roadMm:0,pA:null,pB:null,roadPA:null,roadPB:null};
  let combinedPreset='isometric',lastProbe=[],lastBores=[],showOil=true,customized=false,lastFit=null;
  const pumpModel=option.noDefault?null:window.PumpRig,supplyMeshes={};
- let pumpSet=null,supplyFrame=null,supplyVisible=true,lastSupply=null,seatTemplates={};
+ let pumpSet=null,supplyFrame=null,supplyVisible=true,lastSupply=null,seatTemplates={},valveMounts=null;
  let yaw=2.15, pitch=.69, zoom=1, center=[0,0,0], span=3.87, active='dynamic', args=[0,0,[null,null,null,null],0], pointer;
  const g=[];for(let i=-10;i<=10;i++){const p=i/4;g.push(p,-.751,-2.5,0,0,0,p,-.751,2.5,0,0,0,-2.5,-.751,p,0,0,0,2.5,-.751,p,0,0,0);}
  const grid=upload({g:'fixed',c:'grid',vertices:new Float32Array(g)});
@@ -331,7 +331,7 @@ function create(canvas,option={}){
   }
   gl.uniform3fv(u.center,viewCenter);gl.uniform2f(u.sc,spanX,spanY);gl.uniform1f(u.farD,span*6);
   const showSupply=active===combinedScene&&!focus&&!steerOnly&&supplyVisible&&supplyFrame&&pumpModel;
-  lastSupply=null;option.pumpTags?.forEach(t=>t.hidden=true);option.pumpTrunkTags?.forEach(t=>t.hidden=true);
+  lastSupply=null;option.pumpTags?.forEach(t=>t.hidden=true);option.pumpTrunkTags?.forEach(t=>t.hidden=true);option.valveTags?.forEach(t=>t.hidden=true);
   const ps=pose(a,b), both=active===combinedScene, which=(active==='dynamic'||both)?dynamic:staticMeshes[active];
   let rigOffset=[0,0,0],rotRig=[1,0],rigFlip=1;
   const projectWorld=p=>{const d=sub(p,viewCenter);return [(.5+.5*dot(d,rr)*spanX)*canvas.clientWidth,(.5-.5*dot(d,up)*spanY)*canvas.clientHeight];};
@@ -414,7 +414,7 @@ function create(canvas,option={}){
    const load=pack=>pack.map(q=>({mesh:upload({...q,g:'fixed'}),color:q.color}));
    pumpSet??=load([...pumpModel.motorMeshes(),...pumpModel.mkTanks()]);
    if(!supplyMeshes[s.rig]){
-    const plan=pumpModel.layout(hall,[steerGrounding,suspGrounding],s.rig);
+    const plan=pumpModel.layout(hall,[steerGrounding,suspGrounding],s.rig,valveMounts);
     supplyMeshes[s.rig]={plan,meshes:load(plan.meshes)};
    }
    const {plan,meshes}=supplyMeshes[s.rig];
@@ -455,8 +455,23 @@ function create(canvas,option={}){
     }
     return [x,y];
    });
-   lastSupply={...s,tags,trunkLabels,tracers:trace.details,connectors:hose.connectors,
-    routes:[...plan.lines,...hose.lines].map(({id,pump,key,kind,station,length,endpoint,p})=>({id,pump,key,kind,station,length,endpoint,start:p[0],end:p.at(-1)}))};
+   const valveLabels=plan.valves.map(v=>projectWorld(v.tag));
+   const w=canvas.clientWidth,h=canvas.clientHeight;
+   if(w<650){
+    const a=valveLabels[0],b=valveLabels[1],dx=b[0]-a[0];
+    // Keep the two close steering IDs readable without moving either valve or its anchor.
+    if(Math.abs(b[1]-a[1])<15&&Math.abs(dx)<20){
+     const n=(dx<0?-1:1)*(20-Math.abs(dx))*.5;a[0]-=n;b[0]+=n;
+    }
+   }
+   valveLabels.forEach(([x,y],i)=>{
+    const label=option.valveTags?.[i];
+    if(label&&x>15&&x<w-15&&y>22&&y<h-33){
+     label.hidden=false;label.style.left=x+'px';label.style.top=y+'px';
+    }
+   });
+   lastSupply={...s,tags,trunkLabels,valveLabels,valves:plan.valves,tracers:trace.details,connectors:hose.connectors,
+    routes:[...plan.lines,...hose.lines].map(({id,pump,key,kind,station,length,endpoint,p,valve})=>({id,pump,key,kind,station,length,endpoint,start:p[0],end:p.at(-1),valve}))};
   }
 
   function renderSuspensionScene(){
@@ -577,7 +592,8 @@ function create(canvas,option={}){
 
  function mountCombined(parts,config,preset='isometric',frame,support,orbit,oil=true,pumps=true) {
   if(support?.length){supportMeshes=support.map(upload);supportBounds=support.bounds;steerGrounding=-supportBounds.min[1];}
-  suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];seatTemplates=suspensionPortSeats(parts,config);active=combinedScene;
+  suspConfig=config;suspBounds=parts.bounds;suspGrounding=-suspBounds.min[1];seatTemplates=suspensionPortSeats(parts,config);
+  valveMounts=pumpModel?.mountValves(hall,[steerGrounding,suspGrounding],parts,support)??null;active=combinedScene;
   if(!staticMeshes[suspensionStatic]){staticMeshes[suspensionStatic]=parts.map(upload);suspDividers=estimateDividers(parts,config);}
   // Install the complete first pose before drawing the large paired model once.
   if(frame){suspFrame=frame.suspension;supplyFrame=frame.supply??null;const f=frame.steering;args=[f.alpha,f.beta,f.pressures,f.time];}
