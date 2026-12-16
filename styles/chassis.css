@@ -164,3 +164,18 @@
  .ch-vehicle-tools .ch-power{min-height:37px;justify-content:center;padding-inline:2px;}
  .ch-vehicle-tools .ch-bend{padding-right:3px;}
 }
+
+/* A compact sectional key; signed road colour is never the only cue. */
+.ch-relief{position:absolute;z-index:2;left:12px;bottom:11px;width:162px;padding:6px 8px 3px;color:#e5e9df;background:#202926eb;border:1px solid #abb9a47d;border-radius:6px;pointer-events:none;}
+.ch-relief svg{display:block;max-height:39px;width:100%;overflow:visible;}
+.ch-relief-legend{display:flex;align-items:center;justify-content:space-between;gap:5px;white-space:nowrap;font:500 11px/1.15 system-ui,sans-serif;}
+.ch-relief-legend b{font-weight:700;color:#f0f1e8;}
+.ch-relief-legend span{display:inline-flex;align-items:center;gap:3px;}
+.ch-relief-legend i{width:7px;height:7px;border-radius:1px;background:#e1b67e;}
+.ch-relief-legend span:last-child i{background:#8acbd7;}
+.ch-relief-zero{fill:none;stroke:#d0dad0;stroke-width:.75;stroke-dasharray:2 2;opacity:.75;}
+#reliefRise{fill:#d9a87175;stroke:#edbf86;stroke-width:1.15;}
+#reliefDip{fill:#63b9c479;stroke:#a0dbe6;stroke-width:1.10;}
+.ch-relief[data-relief-road="speedbump"] #reliefDip,.ch-relief[data-relief-road="leftdip"] #reliefRise{display:none;}
+.ch-stage:has(.ch-fallback:not([hidden])) .ch-relief{display:none;}
+@media(max-width:600px){.ch-relief{left:8px;bottom:8px;width:132px;padding:5px 5px 2px;}.ch-relief svg{max-height:31px;}}
