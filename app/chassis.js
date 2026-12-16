@@ -70,15 +70,35 @@ function flexTube(color){
  g.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));
  g.setAttribute('normal',new T.BufferAttribute(norm,3).setUsage(T.DynamicDrawUsage));g.setIndex(ix);
  const m=new T.Mesh(g,color);m.frustumCulled=false;
- const centers={a:V(),b:V()};return {m,g,p,norm,n,k,centers};
+ const centers={a:V(),b:V()},curve=new Float64Array((n+1)*3);return {m,g,p,norm,n,k,centers,curve};
 }
-function shapeFlex(h,a,b,c,d,r){
+// A flexible hose bends to take up travel; its displayed centerline does not stretch.
+const hoseLengths=[.465,.845,.525,.625];
+function cubicLength(a,b,c,d,n){
+ let len=0,lastX=a.x,lastY=a.y,lastZ=a.z;
+ for(let i=1;i<=n;i++){
+  const t=i/n,s=1-t,j=s*s*s,k=3*s*s*t,l=3*s*t*t,m=t*t*t;
+  const x=j*a.x+k*b.x+l*c.x+m*d.x,y=j*a.y+k*b.y+l*c.y+m*d.y,z=j*a.z+k*b.z+l*c.z+m*d.z;
+  len+=Math.hypot(x-lastX,y-lastY,z-lastZ);lastX=x;lastY=y;lastZ=z;
+ }
+ return len;
+}
+function shapeFlex(h,a,b0,c0,d,r,dir,fixed){
  h.centers.a.copy(a);h.centers.b.copy(d);
+ const b=b0.clone(),c=c0.clone();
+ let lo=0,hi=1.18;
+ for(let i=0;i<14;i++){
+  const s=(lo+hi)*.5;b.copy(b0).addScaledVector(dir,s);c.copy(c0).addScaledVector(dir,s);
+  if(cubicLength(a,b,c,d,h.n)>fixed)hi=s;else lo=s;
+ }
+ const s=(lo+hi)*.5;b.copy(b0).addScaledVector(dir,s);c.copy(c0).addScaledVector(dir,s);
+ h.length=cubicLength(a,b,c,d,h.n);h.nominal=fixed;h.radius=r;
  const q=V(),tang=V(),ref=V(0,1,0),refAlt=V(0,0,1),u=V(),v=V();
  const kd=b.clone().sub(a),ke=c.clone().sub(b),kf=d.clone().sub(c);
  for(let i=0;i<=h.n;i++){
   const t=i/h.n,s=1-t;
   q.set(0,0,0).addScaledVector(a,s*s*s).addScaledVector(b,3*s*s*t).addScaledVector(c,3*s*t*t).addScaledVector(d,t*t*t);
+  h.curve[3*i]=q.x;h.curve[3*i+1]=q.y;h.curve[3*i+2]=q.z;
   tang.set(0,0,0).addScaledVector(kd,s*s).addScaledVector(ke,2*s*t).addScaledVector(kf,t*t).normalize();
   u.crossVectors(Math.abs(tang.y)>.94?refAlt:ref,tang).normalize();v.crossVectors(tang,u).normalize();
   for(let j=0;j<h.k;j++){
@@ -89,8 +109,8 @@ function shapeFlex(h,a,b,c,d,r){
  }
  h.g.attributes.position.needsUpdate=true;h.g.attributes.normal.needsUpdate=true;
 }
-function portDirection(axis,side,kind){
- const v=kind==='strut'?V(side,0,0):V(0,1,0);
+function portDirection(axis,k){
+ const v=k<2?V(0,0,k===0?1:-1):V(0,1,0);
  return v.addScaledVector(axis,-v.dot(axis)).normalize();
 }
 function pump(i){
@@ -165,10 +185,12 @@ function makeBody(){
    ];
    const fixedFeeds=[];
    for(let k=2;k<4;k++){
-    const v=sourcePorts[k],j=k-2,control=V(side*(1.15+.061*j),-.40,.292+.120*j);
-    // Steering lines drop outside the longitudinal rail before their flexible links run underneath it.
-    const pipe=hose([v.clone(),V(side*(1.145+.054*j),.38,.214+.11*j),
-      V(side*(1.20+.042*j),.15,.268+.125*j),V(side*(1.185+.049*j),-.25,.285+.118*j),control],.017,j?standard.oilB:standard.oilA);
+    const v=sourcePorts[k],j=k-2,control=V(side*(.49+.036*j),-.394,.462+.100*j);
+    // Cross the frame rail above it, then descend on the inboard side and attach to a fixed guide.
+    // No flex span is laid in the steering tyre's swept volume.
+    const pipe=hose([v.clone(),V(side*(1.02-.05*j),.418+.042*j,.290+.052*j),
+      V(side*.784,.402+.035*j,.399+.085*j),V(side*(.503+.036*j),.31,.439+.093*j),
+      V(side*(.479+.036*j),-.125,.459+.099*j),control],.017,j?standard.oilB:standard.oilA);
     branches.add(pipe,cylinder(.033,.057,standard.dark,control,'y',12));
     fixedFeeds.push(pipe);sourcePorts[k]=control;
    }
@@ -180,7 +202,9 @@ function makeBody(){
  for(let i=0;i<6;i++)for(const side of [-1,1]){
   const w=tyreGroup(side),barrel=cylinder(.101,1,standard.hub,null,'y',24),rod=cylinder(.043,1,standard.steel,null,'y',18);
   const link=cylinder(.052,1,standard.side,null,'y',16),arm=cylinder(.056,1,standard.side,null,'y',16);
-  const upright=cylinder(.078,1,standard.frame,null,'y',18),spindle=cylinder(.092,1,standard.steel,null,'y',18);
+  const upright=cylinder(.061,1,standard.frame,null,'y',18),spindle=cylinder(.092,1,standard.steel,null,'y',18);
+  const carrierLink=cylinder(.063,1,standard.side,null,'y',14);
+  const fork1=cylinder(.039,1,standard.side,null,'y',14),fork2=cylinder(.039,1,standard.side,null,'y',14),forkPin=cylinder(.023,1,standard.steel,null,'y',16);
   const steerArm=cylinder(.039,1,standard.dark,null,'y',14);
   const steerBarrel=cylinder(.052,1,standard.pump,null,'y',18),steerRod=cylinder(.023,1,standard.steel,null,'y',14);
   const collar=cylinder(.111,.066,standard.cap,null,'y',22),steerCollar=cylinder(.061,.047,standard.steel,null,'y',18);
@@ -188,9 +212,9 @@ function makeBody(){
   const shadow=new T.Mesh(shadowGeo,shadowMat);shadow.scale.set(.63,1,.48);shadow.renderOrder=1;
   const flex=Array.from({length:4},(_,j)=>flexTube(j<2?standard.oilA:standard.oilB));
   const ends=flex.map(()=>cylinder(.030,1,standard.cap,null,'y',12));
-  scene.add(w.unit,barrel,rod,collar,steerCollar,link,arm,upright,spindle,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,
+  scene.add(w.unit,barrel,rod,collar,steerCollar,link,arm,upright,spindle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,
    ...flex.map(x=>x.m),...ends);
-  wheels.push({w,barrel,rod,collar,steerCollar,link,arm,upright,spindle,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,flex,ends,i,side});
+  wheels.push({w,barrel,rod,collar,steerCollar,link,arm,upright,spindle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,flex,ends,i,side});
  }
 }
 const TERRAIN=M.TERRAIN;
@@ -265,14 +289,17 @@ function setupPose(){
  if(body){body.position.set(0,FRAME_Y+f.heave,0);body.quaternion.copy(bodyQuat);body.updateMatrixWorld(true);}
  for(let i=0;i<f.corners.length;i++){
   const c=f.corners[i],w=wheels[i];if(!w)continue;
-  const selected=c.axle===state.axle,hub=V(...c.hub),out=V(...c.outer),kin=V(...c.king),pinTop=kin.clone().add(V(0,.25,0));
+  const selected=c.axle===state.axle,hub=V(...c.hub),out=V(...c.outer),kin=V(...c.king);
   const top=V(...c.strut.base),lower=V(...c.strut.eye),gland=V(...c.strut.gland);
   const rack=V(...c.steer.base),tip=V(...c.steer.eye),steerGuide=V(...c.steer.gland);
   w.w.unit.position.copy(hub);w.w.unit.rotation.y=c.yaw;w.w.spin.rotation.x=c.spin;
   if(w.w.native){const detail=state.camera==='close'&&selected;w.w.native.visible=detail;w.w.fauxHub.visible=!detail;}
   // The closed swing joint fixes both arm lengths. Only the visible part of a fixed piston rod changes.
   setPart(w.arm,V(...c.inner[0]),out);setPart(w.link,V(...c.inner[1]),out);
-  setPart(w.upright,out,pinTop);setPart(w.spindle,kin,hub);
+  const mc=c.mount,root=V(...mc.forkRoot),blade1=V(...mc.forkFront),blade2=V(...mc.forkBack),carry=V(...mc.carrierLow);
+  setPart(w.upright,carry,V(...mc.carrierHigh));setPart(w.carrierLink,out,carry);setPart(w.spindle,kin,hub);
+  setPart(w.fork1,root.clone().add(V(0,0,.043)),blade1);
+  setPart(w.fork2,root.clone().add(V(0,0,-.043)),blade2);setPart(w.forkPin,blade1,blade2);
   setPart(w.barrel,top,gland);setPart(w.rod,gland,lower);
   setPart(w.steerArm,kin.clone().add(V(0,.105,0)),tip);
   setPart(w.steerBarrel,rack,steerGuide);setPart(w.steerRod,steerGuide,tip);
@@ -287,19 +314,22 @@ function setupPose(){
   const hardware=modules[w.i].valves[w.side>0?1:0];
   for(let k=0;k<w.flex.length;k++){
    const kind=k<2?'strut':'steer',cyl=c[kind],radius=k<2?.101:.052,axis=V(...cyl.axis);
-   const normal=portDirection(axis,w.side,kind),point=V(...cyl.bores[k%2]);
-   const fitStart=point.clone().addScaledVector(normal,radius-.010),end=point.clone().addScaledVector(normal,radius+.026);
-   const src=hardware[k].clone().applyMatrix4(frameMatrix),loop=src.clone().add(V(w.side*(k<2?.125:.028),k<2?.13:-.12,(k%2?.065:-.060)));
-   const approach=end.clone().addScaledVector(normal,k<2?.21:.13).add(V(0,k<2?.075:.05,k%2?.055:-.058));
+   const normal=portDirection(axis,k),point=V(...cyl.bores[k%2]),s=k%2?-1:1;
+   const fitStart=point.clone().addScaledVector(normal,radius-.010),end=point.clone().addScaledVector(normal,radius+.035);
+   const src=hardware[k].clone().applyMatrix4(frameMatrix);
+   const loop=src.clone().add(k<2?V(-w.side*.022,.072,.077*s):V(-w.side*.052,-.087,.039*s));
+   const approach=end.clone().addScaledVector(normal,k<2?.042:.050).add(V(0,k<2?.062:-.059,.054*s));
+   const slack=k<2?V(0,.18,s):V(0,-.25,s);
    const hose=w.flex[k];hose.m.visible=state.power;w.ends[k].visible=state.power;
    if(state.power){
     setPart(w.ends[k],fitStart,end);
     hose.m.material=selected?(k%2?standard.oilBHot:standard.oilAHot):(k%2?standard.oilB:standard.oilA);
-    shapeFlex(hose,src,loop,approach,end,k<2?.017:.014);
+    shapeFlex(hose,src,loop,approach,end,k<2?.017:.014,slack.normalize(),hoseLengths[k]);
    }
   }
   c.rendered={armLengths:[w.arm.scale.y,w.link.scale.y],strutBarrel:w.barrel.scale.y,steerBarrel:w.steerBarrel.scale.y,steerYaw:w.w.unit.rotation.y,
-   hoses:w.flex.map(x=>({shown:x.m.visible,start:x.centers.a.toArray(),end:x.centers.b.toArray()}))};
+   forkPinM:w.forkPin.scale.y,
+   hoses:w.flex.map(x=>({shown:x.m.visible,start:x.centers.a.toArray(),end:x.centers.b.toArray(),length:x.length,nominal:x.nominal}))};
  }
  if(terrain)terrain.position.z=-state.dist;
  modules.forEach((m,i)=>{
