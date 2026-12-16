@@ -32,37 +32,27 @@ function setPart(o,a,b){
  o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(worldUp,v.clone().normalize());o.scale.y=Math.max(.002,v.length());
 }
 function rings(profile,m){const g=new T.LatheGeometry(profile.map(p=>new T.Vector2(p[0],p[1])),TIRE_SEGMENTS);g.rotateZ(-PI/2);return new T.Mesh(g,m);}
-function readRaw(s){if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(s).buffer;return Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer;}
-function fromCAD(data){
- if(!data?.v||!data.i)return null;
- const src=new Float32Array(readRaw(data.v)),g=new T.BufferGeometry();
- const b=new T.InterleavedBuffer(src,6);
- g.setAttribute('position',new T.InterleavedBufferAttribute(b,3,0));
- g.setAttribute('normal',new T.InterleavedBufferAttribute(b,3,3));
- g.setIndex(new T.BufferAttribute(new Uint16Array(readRaw(data.i)),1));
- // The known public corner asset describes its wheel at x=-0.304566 m.
- return g;
-}
-let cadHub=null;
 function tyreGroup(side){
- const unit=new T.Group(),spin=new T.Group(),a=side;unit.add(spin);
- const tire=rings(TIRE_PROFILE,standard.black),fauxHub=new T.Group(),face=.212*a;
- const sharedRim=rings([[.260,-.166],[.319,-.178],[.386,-.193],[.418,-.170],[.418,.170],[.386,.193],[.319,.178],[.260,.166],[.260,-.166]],standard.hub);
- spin.add(tire,sharedRim,fauxHub);
- fauxHub.add(cylinder(.393,.37,standard.dark,V(),'x'),cylinder(.366,.40,standard.hub,V(),'x'),
-  cylinder(.275,.037,standard.steel,V(face,0,0),'x'),cylinder(.132,.078,standard.hub,V(face+.025*a,0,0),'x'));
- const boltTemplate=cylinder(.023,.028,standard.burnish,V(),'x',8),bolts=new T.InstancedMesh(boltTemplate.geometry,standard.burnish,10);
+ const unit=new T.Group(),spin=new T.Group(),face=new T.Group();
+ unit.name='Wheel heading';spin.name='Tyre and rotating rim';face.scale.x=side;unit.add(spin);
+ const tire=rings(TIRE_PROFILE,standard.black);
+ const rim=rings([[.260,-.166],[.319,-.178],[.386,-.193],[.418,-.170],[.418,.170],[.386,.193],[.319,.178],[.260,.166],[.260,-.166]],standard.hub);
+ // A hollow rotating flange. Inboard edge stays inside the tyre, and the shaft is drawn separately.
+ const flange=rings([[.109,-.146],[.157,-.146],[.204,-.105],[.218,-.068],[.218,.111],[.188,.149],[.144,.161],[.109,.161],[.109,-.146]],standard.hub);
+ const drum=rings([[.178,-.126],[.220,-.126],[.231,-.095],[.231,-.059],[.206,-.057],[.178,-.057],[.178,-.126]],standard.dark);
+ face.add(cylinder(.126,.025,standard.steel,V(.173,0,0),'x',30),cylinder(.086,.012,standard.hub,V(.191,0,0),'x',24));
+ const bolt=cylinder(.019,.021,standard.burnish,V(),'x',8),bolts=new T.InstancedMesh(bolt.geometry,standard.burnish,10);
+ const spoke=box(.065,.041,.111,standard.steel,V()),spokes=new T.InstancedMesh(spoke.geometry,standard.steel,10);
+ const lug=cylinder(.026,.009,standard.dark,V(),'x',12),seats=new T.InstancedMesh(lug.geometry,standard.dark,10);
  for(let i=0;i<10;i++){
-  const t=i*PI/5;
-  boltTemplate.position.set(face+.024*a,.219*Math.cos(t),.219*Math.sin(t));boltTemplate.updateMatrix();
-  bolts.setMatrixAt(i,boltTemplate.matrix);
+  const angle=i*PI/5,c=Math.cos(angle),s=Math.sin(angle);
+  bolt.position.set(.163,.171*c,.171*s);bolt.updateMatrix();bolts.setMatrixAt(i,bolt.matrix);
+  lug.position.set(.152,.171*c,.171*s);lug.updateMatrix();seats.setMatrixAt(i,lug.matrix);
+  spoke.position.set(.090,.244*c,.244*s);spoke.rotation.x=angle+PI/2;spoke.updateMatrix();spokes.setMatrixAt(i,spoke.matrix);
  }
- fauxHub.add(bolts);let native=null;
- if(cadHub){
-  native=new T.Group();const oriented=new T.Mesh(cadHub,standard.hub);
-  oriented.position.x=.304566;native.scale.x=side>0?-1:1;native.add(oriented);native.visible=false;spin.add(native);
- }
- return {unit,spin,tire,fauxHub,native};
+ face.add(spokes,seats,bolts);
+ spin.add(tire,rim,drum,flange,face);
+ return {unit,spin,tire,rim,flange};
 }
 function flexTube(color){
  const n=12,k=7,g=new T.BufferGeometry(),p=new Float32Array((n+1)*k*3),norm=new Float32Array(p.length),ix=[];
@@ -198,11 +188,13 @@ function makeBody(){
   }
   modules.push({ax,base,pp,branches,branchParts,valves,feeds});
  }
- if(window.CORNER_WHEEL?.hub){try{cadHub=fromCAD(window.CORNER_WHEEL.hub);}catch(_){}}
+
  for(let i=0;i<6;i++)for(const side of [-1,1]){
   const w=tyreGroup(side),barrel=cylinder(.101,1,standard.hub,null,'y',24),rod=cylinder(.043,1,standard.steel,null,'y',18);
   const link=cylinder(.052,1,standard.side,null,'y',16),arm=cylinder(.056,1,standard.side,null,'y',16);
-  const upright=cylinder(.061,1,standard.frame,null,'y',18),spindle=cylinder(.092,1,standard.steel,null,'y',18);
+  const upright=cylinder(.061,1,standard.frame,null,'y',18),spindle=cylinder(.077,1,standard.steel,null,'y',22);
+  const bearingSeat=cylinder(.112,1,standard.dark,null,'y',24),steerKnuckle=cylinder(.057,1,standard.side,null,'y',16);
+  spindle.name='Non-rolling wheel spindle';bearingSeat.name='Non-rolling steering bearing seat';
   const carrierLink=cylinder(.063,1,standard.side,null,'y',14);
   const fork1=cylinder(.039,1,standard.side,null,'y',14),fork2=cylinder(.039,1,standard.side,null,'y',14),forkPin=cylinder(.023,1,standard.steel,null,'y',16);
   const steerArm=cylinder(.039,1,standard.dark,null,'y',14);
@@ -212,9 +204,9 @@ function makeBody(){
   const shadow=new T.Mesh(shadowGeo,shadowMat);shadow.scale.set(.63,1,.48);shadow.renderOrder=1;
   const flex=Array.from({length:4},(_,j)=>flexTube(j<2?standard.oilA:standard.oilB));
   const ends=flex.map(()=>cylinder(.030,1,standard.cap,null,'y',12));
-  scene.add(w.unit,barrel,rod,collar,steerCollar,link,arm,upright,spindle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,
+  scene.add(w.unit,barrel,rod,collar,steerCollar,link,arm,upright,spindle,bearingSeat,steerKnuckle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,
    ...flex.map(x=>x.m),...ends);
-  wheels.push({w,barrel,rod,collar,steerCollar,link,arm,upright,spindle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,flex,ends,i,side});
+  wheels.push({w,barrel,rod,collar,steerCollar,link,arm,upright,spindle,bearingSeat,steerKnuckle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,flex,ends,i,side});
  }
 }
 const TERRAIN=M.TERRAIN;
@@ -293,11 +285,17 @@ function setupPose(){
   const top=V(...c.strut.base),lower=V(...c.strut.eye),gland=V(...c.strut.gland);
   const rack=V(...c.steer.base),tip=V(...c.steer.eye),steerGuide=V(...c.steer.gland);
   w.w.unit.position.copy(hub);w.w.unit.rotation.y=c.yaw;w.w.spin.rotation.x=c.spin;
-  if(w.w.native){const detail=state.camera==='close'&&selected;w.w.native.visible=detail;w.w.fauxHub.visible=!detail;}
+
   // The closed swing joint fixes both arm lengths. Only the visible part of a fixed piston rod changes.
   setPart(w.arm,V(...c.inner[0]),out);setPart(w.link,V(...c.inner[1]),out);
   const mc=c.mount,root=V(...mc.forkRoot),blade1=V(...mc.forkFront),blade2=V(...mc.forkBack),carry=V(...mc.carrierLow);
-  setPart(w.upright,carry,V(...mc.carrierHigh));setPart(w.carrierLink,out,carry);setPart(w.spindle,kin,hub);
+  setPart(w.upright,carry,V(...mc.carrierHigh));setPart(w.carrierLink,out,carry);
+  // This stack follows kingpin yaw and suspension movement. No component here inherits spin.rotation.x.
+  const wheelAxis=V(w.side*Math.cos(c.yaw),0,-w.side*Math.sin(c.yaw)),axisAt=d=>hub.clone().addScaledVector(wheelAxis,d);
+  const innerSeat=axisAt(-.301),outerSeat=axisAt(-.213);
+  setPart(w.steerKnuckle,kin,innerSeat);
+  setPart(w.bearingSeat,innerSeat,outerSeat);
+  setPart(w.spindle,axisAt(-.260),axisAt(-.020));
   setPart(w.fork1,root.clone().add(V(0,0,.043)),blade1);
   setPart(w.fork2,root.clone().add(V(0,0,-.043)),blade2);setPart(w.forkPin,blade1,blade2);
   setPart(w.barrel,top,gland);setPart(w.rod,gland,lower);
@@ -328,7 +326,8 @@ function setupPose(){
    }
   }
   c.rendered={armLengths:[w.arm.scale.y,w.link.scale.y],strutBarrel:w.barrel.scale.y,steerBarrel:w.steerBarrel.scale.y,steerYaw:w.w.unit.rotation.y,
-   forkPinM:w.forkPin.scale.y,
+   forkPinM:w.forkPin.scale.y,wheelSpin:w.w.spin.rotation.x,
+   bearing:{a:innerSeat.toArray(),b:outerSeat.toArray(),radius:.112},
    hoses:w.flex.map(x=>({shown:x.m.visible,start:x.centers.a.toArray(),end:x.centers.b.toArray(),length:x.length,nominal:x.nominal}))};
  }
  if(terrain)terrain.position.z=-state.dist;
