@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="102实验室六轴整车底盘运动学展示。十二角单元、六台轴级电机泵，观察不同轮迹引起的各轴响应。">
   <title>六轴底盘总览 · 102 实验室</title>
-  <link rel="stylesheet" href="styles/chassis.css?v=chassis5">
+  <link rel="stylesheet" href="styles/chassis.css?v=chassis6">
 </head>
 <body class="ch-page">
   <header class="ch-site">
@@ -49,6 +49,10 @@
               <button type="button" id="cameraIso" aria-pressed="true">斜视</button><button type="button" id="cameraTop" aria-pressed="false">俯视</button><button type="button" id="cameraClose" aria-pressed="false">轴特写</button>
             </div>
           </div>
+          <div id="roadRelief" class="ch-relief" role="img" aria-label="路面高程参考剖面，暖色为凸起，青色为凹陷，虚线为平路">
+            <div class="ch-relief-legend"><b>路形</b><span><i></i>凸起</span><span><i></i>凹陷</span></div>
+            <svg viewBox="0 0 148 40" aria-hidden="true"><path class="ch-relief-zero" d="M4 20H144"/><path id="reliefRise"/><path id="reliefDip"/></svg>
+          </div>
           <div class="ch-zoom" role="group" aria-label="缩放视图">
             <button type="button" id="zoomOut" aria-label="缩小">−</button><button type="button" id="zoomIn" aria-label="放大">+</button>
           </div>
@@ -90,13 +94,13 @@
         <div class="ch-bend-read"><dt>选中轴转角</dt><dd id="bendRead">直行 · 左右轮 0.0°</dd></div>
       </dl>
     </section>
-    <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。协同转向为运动学示意，透明车壳为通用重型车辆轮廓。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
+    <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。协同转向为运动学示意，暖、冷色等高线分别标出凸起和凹陷，不改变路面高度。透明外壳由驾驶室和同车架货厢组成。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
   </main>
   <script defer src="vendor/three.min.js?v=chassis1"></script>
   <script defer src="app/chassis-path.js?v=chassis5"></script>
   <script defer src="app/chassis-motion.js?v=chassis5"></script>
   <script defer src="app/chassis-finish.js?v=chassis5"></script>
-  <script defer src="app/chassis-shell.js?v=chassis5"></script>
-  <script defer src="app/chassis.js?v=chassis5"></script>
+  <script defer src="app/chassis-shell.js?v=chassis6"></script>
+  <script defer src="app/chassis.js?v=chassis6"></script>
 </body>
 </html>

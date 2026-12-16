@@ -18,9 +18,14 @@ function create(T) {
   }
   const S = { paint:[0x759097,.211,.083], lower:[0x647a85,.175,.068],
     glass:[0x4b6d7d,.224,.091], roof:[0xb8c6c4,.126,.055], cabRoof:[0x8ea4a8,.194,.071],
-    bed:[0x9aadb0,.122,.055], signal:[0xe7e5cf,.174,.111], grille:[0x42565e,.212,.074], headlamp:[0xf5e4b6,.222,.125],
-    contour:[0x607d86,.69,.41], trim:[0x516b77,.56,.31], crease:[0x6d838a,.47,.25], cargoEdge:[0x9aafb2,.57,.32] };
+    bed:[0x9bafb2,.155,.063], cargoTrim:[0x526873,.72,.31], cargoRib:[0x6b838a,.32,.14],
+    tailLamp:[0x9c5446,.65,.29], grille:[0x42565e,.212,.074], headlamp:[0xf5e4b6,.222,.125],
+    contour:[0x607d86,.69,.41], trim:[0x516b77,.56,.31], crease:[0x6d838a,.47,.25], cargoEdge:[0x5c7882,.76,.34] };
   const mats = [];
+  const cab=new T.Group(), cargoBody=new T.Group();
+  cab.name='Transparent truck cab';cargoBody.name='Separate transparent cargo body';
+  group.add(cab,cargoBody);
+  const cargoParts=new Set(['bed','roof','cargoEdge','cargoTrim','cargoRib','tailLamp']);
   function mesh(name, line, order) {
     const def=S[name], geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(bins.get(name),3));
@@ -31,7 +36,7 @@ function create(T) {
     const shape=line?new T.LineSegments(geo,material):new T.Mesh(geo,material);
     shape.name = name;
     shape.renderOrder=order;
-    group.add(shape);mats.push([material,def[1],def[2]]);
+    (cargoParts.has(name)?cargoBody:cab).add(shape);mats.push([material,def[1],def[2]]);
   }
 
   // Eight control vertices down each cab side. Neither floor nor wheel-arch face is filled.
@@ -89,28 +94,33 @@ function create(T) {
     trace('contour',[s*.745,1.059,6.36],[s*.958,1.059,6.35]);
   }
 
-  // The rear is a shallow, frosted cargo envelope with corner rails, no solid lower skirt.
-  const cargo=[[-1.12,-6.17],[1.12,-6.17],[1.16,-6.02],[1.16,3.17],[1.080,3.35],[-1.080,3.35],[-1.16,3.17],[-1.16,-6.02]];
-  const at=(i,y)=>[cargo[i][0],y,cargo[i][1]], top=1.89, ledge=.615;
+  // Clearly separate the cab and van body. Both ride the same six-axle frame,
+  // with no trailer joint, solid lower skirt or enclosing floor under the axles.
+  const tail=-6.24, front=2.96, top=2.46, ledge=.635;
+  const cargo=[[-1.125,tail],[1.125,tail],[1.16,tail+.10],[1.16,front-.11],[1.095,front],[-1.095,front],[-1.16,front-.11],[-1.16,tail+.10]];
+  const at=(i,y)=>[cargo[i][0],y,cargo[i][1]];
   surface('roof',...cargo.map((_,i)=>at(i,top)));
   for(let i=0;i<cargo.length;i++) {
     const j=(i+1)%cargo.length;
     surface('bed',at(i,ledge),at(j,ledge),at(j,top),at(i,top));
     trace('cargoEdge',at(i,top),at(j,top));
-    if([0,2,4,6].includes(i)) trace('cargoEdge',at(i,ledge),at(i,top));
+    if([0,1,3,6].includes(i)) trace('cargoEdge',at(i,ledge),at(i,top));
     trace('cargoEdge',at(i,ledge),at(j,ledge));
   }
   for(const s of [-1,1]) {
-    trace('trim',[s*1.158,.575,-6.02],[s*1.158,.575,3.17]);
-    trace('crease',[s*1.156,.825,-6.03],[s*1.156,.825,3.15]);
-    trace('trim',[s*.07,.83,-6.176],[s*.07,1.82,-6.176],[s*1.04,1.82,-6.176],[s*1.04,.83,-6.176]);
-    surface('signal',[s*.843,.65,-6.18],[s*1.065,.65,-6.18],[s*1.065,.754,-6.18],[s*.843,.754,-6.18]);
+    trace('cargoTrim',[s*1.161,.565,tail+.11],[s*1.161,.565,front-.11]);
+    trace('cargoRib',[s*1.161,.809,tail+.13],[s*1.161,.809,front-.13]);
+    for(const z of [-3.95,-1.68,.59]) trace('cargoRib',[s*1.161,.81,z],[s*1.161,2.35,z]);
+    for(const y of [1.04,2.02]) trace('cargoTrim',[s*.94,y,tail-.007],[s*1.09,y,tail-.007]);
+    trace('cargoTrim',[s*.10,.865,tail-.008],[s*.21,.865,tail-.008],[s*.21,2.285,tail-.008]);
+    surface('tailLamp',[s*.817,.588,tail-.012],[s*1.072,.588,tail-.012],[s*1.072,.698,tail-.012],[s*.817,.698,tail-.012]);
   }
-  trace('cargoEdge',[-1.09,.615,-6.177],[-1.09,1.89,-6.177],[1.09,1.89,-6.177],[1.09,.615,-6.177]);
-  trace('crease',[-1.055,.798,-6.179],[1.055,.798,-6.179]);
+  trace('cargoTrim',[-1.08,.805,tail-.006],[-1.08,2.375,tail-.006],[1.08,2.375,tail-.006],[1.08,.805,tail-.006],[-1.08,.805,tail-.006]);
+  trace('cargoTrim',[0,.805,tail-.009],[0,2.375,tail-.009]);
+  trace('cargoRib',[-1.087,2.38,front+.003],[1.087,2.38,front+.003]);
 
-  ['bed','roof','cabRoof','paint','glass','lower','grille','signal','headlamp'].forEach((k,i)=>mesh(k,false,11+i));
-  ['cargoEdge','contour','trim','crease'].forEach((k,i)=>mesh(k,true,22+i));
+  ['bed','roof','cabRoof','paint','glass','lower','grille','tailLamp','headlamp'].forEach((k,i)=>mesh(k,false,11+i));
+  ['cargoEdge','cargoTrim','cargoRib','contour','trim','crease'].forEach((k,i)=>mesh(k,true,22+i));
   let isDetail=null;
   function setDetail(flag) {
     flag=Boolean(flag);

@@ -226,14 +226,43 @@ function paintRoad(){
   const x=a.x0+(a.x1-a.x0)*i/nx,z=a.z0+(a.z1-a.z0)*j/nz,y=roadHeight(state.road,x,z);
   const at=place(x,z);p.push(at[0],y,at[1]);uv.push(x*.57,z*.57);
   const shoulder=Math.abs(x)>=3.14,base=shoulder?[.39,.425,.366]:[.246,.277,.279],v=grit(i,j),lane=.012*Math.exp(-Math.pow((Math.abs(x)-TRACK)/.29,2));
-  const contour=clamp(Math.abs(y)*.042,0,.018);
-  c.push(base[0]+v+lane+contour,base[1]+v+lane,base[2]+v+lane);
+  // The colours reflect signed height above the common, unmoved road datum.
+  const f=clamp((Math.abs(y)-.004)/.19,0,1),t=shoulder?0:Math.pow(f,.69);
+  const tint=y>=0?[.465,.325,.199]:[.076,.179,.231];
+  c.push(base[0]+(tint[0]-base[0])*t+v+lane,base[1]+(tint[1]-base[1])*t+v+lane,base[2]+(tint[2]-base[2])*t+v+lane);
   if(i<nx&&j<nz){const q=j*(nx+1)+i;ids.push(q,q+nx+1,q+1,q+1,q+nx+1,q+nx+2);}
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ids);g.computeVertexNormals();
  const shade=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,map:finish?.asphalt||null,
   bumpMap:finish?.asphalt||null,bumpScale:.011,roughnessMap:finish?.grain||null,envMapIntensity:.23});
  const r=new T.Mesh(g,shade);terrain.add(r);
+ // Intersect the displayed triangles, not a second height map, for every contour.
+ // The 5 mm lift avoids z-fighting and never participates in tyre contact.
+ const contours=[{levels:[.04,.105,.17,.235],color:0xe6be87},
+                 {levels:[-.04,-.09,-.14,-.188],color:0x8ccddd}];
+ for(const {levels,color} of contours){
+  const segments=[];
+  for(let q=0;q<ids.length;q+=3){
+   const tri=[ids[q]*3,ids[q+1]*3,ids[q+2]*3];
+   const ys=tri.map(k=>p[k+1]),lo=Math.min(...ys),hi=Math.max(...ys);
+   if(hi<.039&&lo>-.039)continue;
+   for(const level of levels){
+    if(level<=lo||level>=hi)continue;
+    for(let k=0;k<3;k++){
+     const j=(k+1)%3,h0=ys[k],h1=ys[j];
+     if((h0<level)===(h1<level))continue;
+     const a=tri[k],b=tri[j],u=(level-h0)/(h1-h0);
+     segments.push(p[a]+(p[b]-p[a])*u,level+.005,p[a+2]+(p[b+2]-p[a+2])*u);
+    }
+   }
+  }
+  if(segments.length){
+   const cg=new T.BufferGeometry();
+   cg.setAttribute('position',new T.Float32BufferAttribute(segments,3));
+   const guide=new T.LineSegments(cg,new T.LineBasicMaterial({color,transparent:true,opacity:.68,depthWrite:false}));
+   guide.name='Road elevation contours';terrain.add(guide);
+  }
+ }
  // The flat extensions only carry the drawing beyond the calibrated road interval.
  // All tyre contact remains on the original triangle grid above.
  for(const [zA,zB] of [[a.z0-27,a.z0],[a.z1,a.z1+31]]){
@@ -260,18 +289,6 @@ function paintRoad(){
  }
  ribbon(-3.12,-3.075,a.z0-25,a.z1+28,0xbac1aa);ribbon(3.075,3.12,a.z0-25,a.z1+28,0xbac1aa);
  for(let z=a.z0-24;z<a.z1+27;z+=2.4)ribbon(-.021,.021,z,z+.83,0xc4c8b7);
- for(const {z,x,w} of roads[state.road].markers){
-  for(let s=-.32;s<=.34;s+=.30){
-   const v=[],q=[],span=16;
-   for(let i=0;i<=span;i++){
-    const a=x-w/2+w*i/span;
-    for(const b of [z+s-.028,z+s+.028])v.push(a,meshHeight(state.road,a,b)+.017,b);
-    const t=i*2;if(i<span)q.push(t,t+1,t+2,t+2,t+1,t+3);
-   }
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(q);
-   terrain.add(new T.Mesh(g,new T.MeshBasicMaterial({color:0xb59160,transparent:true,opacity:.82,side:T.DoubleSide})));
-  }
- }
  scene.add(terrain);
 }
 function initRenderer(){
@@ -434,7 +451,27 @@ function updateHUD(f){
   if(a&&b)el.dataset.contact=String(Math.abs(a.ground)>.038||Math.abs(b.ground)>.038);
  }
 }
+let reliefKey='';
+function drawRelief(){
+ const panel=$('roadRelief'),positive=$('reliefRise'),negative=$('reliefDip');
+ if(!panel||!positive||!negative)return;
+ const key=state.road+'|'+state.bend;
+ if(key===reliefKey)return;
+ reliefKey=key;
+ const bent=state.bend&&Path?Path.surface(state.road,TERRAIN,roadHeight):null;
+ const h=(x,z)=>bent?bent(...Path.point(x,z)):meshHeight(state.road,x,z);
+ const up=[],down=[];
+ for(let i=0;i<=140;i++){
+  const x=4+i, z=i/10, l=h(-TRACK,z), r=h(TRACK,z);
+  up.push(x+' '+(20-56*Math.max(0,l,r)).toFixed(2));
+  down.push(x+' '+(20-56*Math.min(0,l,r)).toFixed(2));
+ }
+ const path=changes=>'M4 20 L'+changes.join(' L')+' L144 20 Z';
+ positive.setAttribute('d',path(up));negative.setAttribute('d',path(down));
+ panel.dataset.reliefRoad=state.road;
+}
 function staticUI(){
+ drawRelief();
  for(const el of document.querySelectorAll('[data-road]'))el.setAttribute('aria-pressed',String(el.dataset.road===state.road));
  for(const el of document.querySelectorAll('[data-axle]'))el.setAttribute('aria-pressed',String(Number(el.dataset.axle)===state.axle));
  for(const [id,k] of [['cameraIso','iso'],['cameraTop','top'],['cameraClose','close']])if($(id))$(id).setAttribute('aria-pressed',String(state.camera===k));
