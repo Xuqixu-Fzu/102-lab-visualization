@@ -8,6 +8,8 @@ const PIN_X=TRACK-.304566-.740, PIN_Y=.687+(R-.835)-FRAME_Y, PIN_Z_A=-.190,PIN_Z
 const ARM_R=Math.hypot(.640,-.087), NEUTRAL_SWING=Math.atan2(-.087,.640), SWING_MIN=-.94,SWING_MAX=.72;
 const STRUT_UP=[TRACK-.304566-.157,2.175+(R-.835)-FRAME_Y,.064], STRUT_DOWN=[-.157,.255,.059];
 const STRUT_GLAND=.788, STRUT_ROD=.615, STEER_GLAND=.580, STEER_ROD=.670;
+// Offsets on the stationary barrels, beyond the entire swept piston thickness on both sides.
+const STRUT_PORTS=Object.freeze([.134,.736]),STEER_PORTS=Object.freeze([.105,.505]),PISTON_HALF=.014;
 const STEER_BASE=[TRACK-.304566-.995,1.025+(R-.835)-FRAME_Y,.630], STEER_TIP=[-.062,.105,.380];
 const roads=Object.freeze({
  speedbump:{name:'全宽减速带',note:'同一根减速带。两侧轮胎接地姿态一致，六轴按轴距逐个经过。',markers:[{z:5.5,x:0,w:3.65}]},
@@ -96,11 +98,12 @@ function atTheta(axle,side,theta,heave,pitch,roll,yaw){
  const shift=wheelOffset(side,yaw,.304566,0,-.005);
  return {outer,king,hub:king.map((x,i)=>x+shift[i])};
 }
-function actuator(a,b,gland,rod){
+function actuator(a,b,gland,rod,ports){
  const length=distance(a,b),axis=b.map((x,i)=>(x-a[i])/length);
- const at=t=>a.map((x,i)=>x+axis[i]*t);
- const bores=[at(gland*.26),at(gland*.78)];
- return {base:a,eye:b,gland:at(gland),piston:at(length-rod),axis,length,barrel:gland,rod,exposed:length-gland,bores,pistonDepth:length-rod};
+ const at=t=>a.map((x,i)=>x+axis[i]*t),pistonDepth=length-rod;
+ const bores=ports.map(at);
+ const portMargin=Math.min(pistonDepth-PISTON_HALF-ports[0],ports[1]-pistonDepth-PISTON_HALF);
+ return {base:a,eye:b,gland:at(gland),piston:at(pistonDepth),axis,length,barrel:gland,rod,exposed:length-gland,bores,pistonDepth,ports,portMargin};
 }
 const neutralStrut=2.175-.835-.255;
 function getCorner(road,dist,i,side,heave,pitch,roll,yaw,spin,samples){
@@ -123,9 +126,13 @@ function getCorner(road,dist,i,side,heave,pitch,roll,yaw,spin,samples){
  const lower=[king[0]+side*STRUT_DOWN[0],king[1]+STRUT_DOWN[1],king[2]+STRUT_DOWN[2]];
  const rack=transform([side*STEER_BASE[0],STEER_BASE[1],z+STEER_BASE[2]],heave,pitch,roll);
  const tip=wheelOffset(side,yaw,...STEER_TIP).map((x,n)=>x+king[n]);
- const strut=actuator(upper,lower,STRUT_GLAND,STRUT_ROD), steer=actuator(rack,tip,STEER_GLAND,STEER_ROD);
+ const strut=actuator(upper,lower,STRUT_GLAND,STRUT_ROD,STRUT_PORTS), steer=actuator(rack,tip,STEER_GLAND,STEER_ROD,STEER_PORTS);
+ // Load goes through the unsprung carrier, not through its yawing spindle or the wheel.
+ const carrierLow=[king[0],king[1]-.235,king[2]],carrierHigh=[king[0],king[1]+.259,king[2]];
+ const forkRoot=[king[0],king[1]+.217,king[2]+.009],forkFront=[lower[0],lower[1],lower[2]+.084],forkBack=[lower[0],lower[1],lower[2]-.084];
+ const mount={carrierLow,carrierHigh,forkRoot,forkFront,forkBack};
  return {axle:i+1,side:side<0?'L':'R',x:hub[0],offset:z,z:dist+hub[2],ground:h(hub[0],dist+hub[2]),hubY:hub[1],upperY:upper[1],
-  groundGap:hub[1]-groundInfo.requiredY,contact:groundInfo,limited,stroke:strut.length,comp:neutralStrut-strut.length,spin,yaw,swing,hub,king,outer,inner,armLengths:inner.map(a=>distance(a,outer)),strut,steer};
+  groundGap:hub[1]-groundInfo.requiredY,contact:groundInfo,limited,stroke:strut.length,comp:neutralStrut-strut.length,spin,yaw,swing,hub,king,outer,inner,armLengths:inner.map(a=>distance(a,outer)),strut,steer,mount};
 }
 function frame(road,dist,options={}){
  let m=0,p=0,r=0,zz=0,xx=0,active=0;
