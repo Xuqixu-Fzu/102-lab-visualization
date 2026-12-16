@@ -1,40 +1,146 @@
 (() => {
 'use strict';
-const AXLES=Object.freeze([5.25,3.15,1.05,-1.05,-3.15,-5.25]), TRACK=1.50, R=.71985;
-const START=-8.5, END=25, RATE=2.15;
+const AXLES=Object.freeze([5.25,3.15,1.05,-1.05,-3.15,-5.25]),TRACK=1.50,R=.71985,START=-8.5,END=25,RATE=2.15,FRAME_Y=1.59;
+const TERRAIN=Object.freeze({x0:-5.5,x1:5.5,z0:-16,z1:45,nx:72,nz:240});
+const TIRE_PROFILE=Object.freeze([[.41,-.206],[.55,-.206],[.635,-.194],[.682,-.169],[.712,-.112],[R,-.069],[R,.069],[.712,.112],[.682,.169],[.635,.194],[.55,.206],[.41,.206],[.41,-.206]].map(Object.freeze));
+const TIRE_SEGMENTS=64, CONTACT_GAP=.0008;
+const PIN_X=TRACK-.304566-.740, PIN_Y=.687+(R-.835)-FRAME_Y, PIN_Z_A=-.190,PIN_Z_B=.240,ARM_OUT_Z=.011;
+const ARM_R=Math.hypot(.640,-.087), NEUTRAL_SWING=Math.atan2(-.087,.640), SWING_MIN=-.94,SWING_MAX=.72;
+const STRUT_UP=[TRACK-.304566-.157,2.175+(R-.835)-FRAME_Y,.064], STRUT_DOWN=[-.157,.255,.059];
+const STRUT_GLAND=.788, STRUT_ROD=.615, STEER_GLAND=.580, STEER_ROD=.670;
+const STEER_BASE=[TRACK-.304566-.995,1.025+(R-.835)-FRAME_Y,.630], STEER_TIP=[-.062,.105,.380];
 const roads=Object.freeze({
- speedbump:{name:'全宽减速带',note:'同一根减速带。左右同轴同时抬起，六轴按轴距逐个经过。',markers:[{z:5.5,x:0,w:3.65}]},
- leftdip:{name:'左侧下陷',note:'只改变左轮迹。右轮保持在平路，留意车架的侧倾和左右行程差。',markers:[{z:5.7,x:-1.5,w:1.3}]},
- mixed:{name:'交错起伏',note:'左凸、右陷，再接全宽缓坡；左右轮与前后轴依次动作。',markers:[{z:3.2,x:-1.5,w:1.25},{z:6.8,x:1.5,w:1.25},{z:10.6,x:0,w:3.65}]}
+ speedbump:{name:'全宽减速带',note:'同一根减速带。两侧轮胎接地姿态一致，六轴按轴距逐个经过。',markers:[{z:5.5,x:0,w:3.65}]},
+ leftdip:{name:'左侧下陷',note:'只改变左轮迹。查看左轮落入凹段时，轮端和悬架的铰接动作。',markers:[{z:5.7,x:-1.5,w:1.3}]},
+ mixed:{name:'交错起伏',note:'左凸、右陷，再接全宽缓坡；两条轮迹与六轴各自采样同一条连续路。',markers:[{z:3.2,x:-1.5,w:1.25},{z:6.8,x:1.5,w:1.25},{z:10.6,x:0,w:3.65}]}
 });
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 function pulse(z,c,w){const r=(z-c)/w;return Math.abs(r)>=1?0:.5+.5*Math.cos(Math.PI*r);}
 function track(x,x0){return pulse(x,x0,1.37);}
+// The analytic definition supplies triangle vertices. Terrain and support share meshHeight().
 function roadHeight(road,x,z){
  if(road==='leftdip')return -.22*track(x,-TRACK)*pulse(z,5.7,2.55);
  if(road==='mixed')return .23*track(x,-TRACK)*pulse(z,3.2,1.65)-.205*track(x,TRACK)*pulse(z,6.8,2.18)+.155*pulse(z,10.6,2.5);
  return .285*pulse(z,5.5,1.76);
 }
+const terrainData=new Map();
+function grid(road){
+ if(!terrainData.has(road)){
+  const {x0,x1,z0,z1,nx,nz}=TERRAIN, heights=new Float64Array((nx+1)*(nz+1));
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++) heights[j*(nx+1)+i]=roadHeight(road,x0+(x1-x0)*i/nx,z0+(z1-z0)*j/nz);
+  terrainData.set(road,heights);
+ }
+ return terrainData.get(road);
+}
+function makeMeshHeight(road){
+ const {x0,x1,z0,z1,nx,nz}=TERRAIN,a=grid(road),fx=nx/(x1-x0),fz=nz/(z1-z0);
+ return (x,z)=>{
+  const u=(x-x0)*fx,v=(z-z0)*fz;
+  if(u<0||u>nx||v<0||v>nz)return roadHeight(road,x,z);
+  const i=Math.min(Math.floor(u),nx-1),j=Math.min(Math.floor(v),nz-1),f=u-i,g=v-j,q=j*(nx+1)+i;
+  const h00=a[q],h10=a[q+1],h01=a[q+nx+1],h11=a[q+nx+2];
+  return f+g<=1?h00+(h10-h00)*f+(h01-h00)*g:h11+(h01-h11)*(1-f)+(h10-h11)*(1-g);
+ };
+}
+const heights=Object.freeze(Object.fromEntries(Object.keys(roads).map(road=>[road,makeMeshHeight(road)])));
+const meshHeight=(road,x,z)=>(heights[road]||heights.speedbump)(x,z);
+const RINGS=TIRE_PROFILE.filter(([r])=>r>=.68).concat([[R,0],[.6995,-.141],[.6995,.141]]);
+function tyreSamples(spin,yaw){
+ const points=[],cs=Math.cos(yaw),ss=Math.sin(yaw), sa=Math.sin(spin),ca=Math.cos(spin);
+ for(let i=0;i<2*TIRE_SEGMENTS;i++){
+  const a=i*Math.PI/TIRE_SEGMENTS,u=Math.sin(a),v=Math.cos(a);
+  const yn=-(u*ca+v*sa),zn=v*ca-u*sa;
+  if(yn>-.72)continue;
+  const avg=(i%2===1)?Math.cos(Math.PI/TIRE_SEGMENTS):1;
+  for(const [r,x] of RINGS){
+   const z=zn*r*avg;
+   points.push([cs*x+ss*z,yn*r*avg,cs*z-ss*x]);
+  }
+ }
+ return points;
+}
+function tyreGround(sample,h,x,z,struct=false){
+ let max=-Infinity, sampleI=0;
+ for(let i=0;i<sample.length;i++){
+  const p=sample[i],v=h(x+p[0],z+p[2])-p[1];
+  if(v>max){max=v;sampleI=i;}
+ }
+ if(!struct)return max;
+ const a=sample[sampleI];
+ return {requiredY:max,contactX:x+a[0],contactZ:z+a[2],profileY:a[1],height:h(x+a[0],z+a[2])};
+}
 function support(road,x,z){
- let best=roadHeight(road,x,z)+R;
- for(let i=-12;i<=12;i++){
-  const dx=i*.0435;
-  best=Math.max(best,roadHeight(road,x,z+dx)+Math.sqrt(R*R-dx*dx));
+ const h=heights[road]||heights.speedbump;
+ let best=h(x,z)+R;
+ for(let i=-9;i<=9;i++){
+  const d=i*.0575;
+  const crown=Math.sqrt(R*R-d*d);
+  best=Math.max(best,h(x,z+d)+crown,h(x-.073,z+d)+crown,h(x+.073,z+d)+crown);
  }
  return best;
 }
-function frame(road,dist){
- const corners=[]; let m=0,p=0,r=0, zz=0,xx=0,active=0;
- for(let axle=0;axle<AXLES.length;axle++)for(const x of [-TRACK,TRACK]){
-  const offset=AXLES[axle],z=dist+offset,ground=roadHeight(road,x,z);
-  const hubY=support(road,x,z);
-  const h=(support(road,x,z-.12)*.50+support(road,x,z-.54)*.32+support(road,x,z-1.12)*.18)-R;
-  m+=h;p+=h*offset;r+=h*x;zz+=offset*offset;xx+=x*x;
-  if(Math.abs(ground)>.038)active++;
-  corners.push({axle:axle+1,side:x<0?'L':'R',x,offset,z,ground,hubY});
+function transform(p,heave,pitch,roll){
+ const cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+ const y=p[0]*sr+p[1]*cr;
+ return [p[0]*cr-p[1]*sr,FRAME_Y+heave+cp*y+sp*p[2],cp*p[2]-sp*y];
+}
+function wheelOffset(side,yaw,x,y,z){
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ return [c*side*x+s*z,y,c*z-s*side*x];
+}
+function atTheta(axle,side,theta,heave,pitch,roll,yaw){
+ const z=AXLES[axle],outer=transform([side*(PIN_X+ARM_R*Math.cos(theta)),PIN_Y+ARM_R*Math.sin(theta),z+ARM_OUT_Z],heave,pitch,roll);
+ const king=[outer[0]+side*.100,outer[1]+.235,outer[2]-.006];
+ const shift=wheelOffset(side,yaw,.304566,0,-.005);
+ return {outer,king,hub:king.map((x,i)=>x+shift[i])};
+}
+function actuator(a,b,gland,rod){
+ const length=distance(a,b),axis=b.map((x,i)=>(x-a[i])/length);
+ const at=t=>a.map((x,i)=>x+axis[i]*t);
+ const bores=[at(gland*.26),at(gland*.78)];
+ return {base:a,eye:b,gland:at(gland),piston:at(length-rod),axis,length,barrel:gland,rod,exposed:length-gland,bores,pistonDepth:length-rod};
+}
+const neutralStrut=2.175-.835-.255;
+function getCorner(road,dist,i,side,heave,pitch,roll,yaw,spin,samples){
+ const h=heights[road]||heights.speedbump,z=AXLES[i];
+ const shape=samples;
+ const error=(theta)=>{
+  const p=atTheta(i,side,theta,heave,pitch,roll,yaw);
+  return p.hub[1]-tyreGround(shape,h,p.hub[0],dist+p.hub[2])-CONTACT_GAP;
+ };
+ let lo=SWING_MIN,hi=SWING_MAX, eLo=error(lo),eHi=error(hi),limited=false;
+ if(eLo>0||eHi<0){limited=true;lo=hi=eLo>0?lo:hi;}
+ else for(let k=0;k<15;k++){
+  const a=(lo+hi)*.5;
+  if(error(a)>0)hi=a;else lo=a;
  }
- const heave=m/12*.58, pitch=Math.atan(p/zz*.69), roll=Math.atan(r/xx*.72);
+ const swing=(lo+hi)*.5,p=atTheta(i,side,swing,heave,pitch,roll,yaw);
+ const {outer,king,hub}=p, groundInfo=tyreGround(shape,h,hub[0],dist+hub[2],true);
+ const inner=[PIN_Z_A,PIN_Z_B].map(d=>transform([side*PIN_X,PIN_Y,z+d],heave,pitch,roll));
+ const upper=transform([side*STRUT_UP[0],STRUT_UP[1],z+STRUT_UP[2]],heave,pitch,roll);
+ const lower=[king[0]+side*STRUT_DOWN[0],king[1]+STRUT_DOWN[1],king[2]+STRUT_DOWN[2]];
+ const rack=transform([side*STEER_BASE[0],STEER_BASE[1],z+STEER_BASE[2]],heave,pitch,roll);
+ const tip=wheelOffset(side,yaw,...STEER_TIP).map((x,n)=>x+king[n]);
+ const strut=actuator(upper,lower,STRUT_GLAND,STRUT_ROD), steer=actuator(rack,tip,STEER_GLAND,STEER_ROD);
+ return {axle:i+1,side:side<0?'L':'R',x:hub[0],offset:z,z:dist+hub[2],ground:h(hub[0],dist+hub[2]),hubY:hub[1],upperY:upper[1],
+  groundGap:hub[1]-groundInfo.requiredY,contact:groundInfo,limited,stroke:strut.length,comp:neutralStrut-strut.length,spin,yaw,swing,hub,king,outer,inner,armLengths:inner.map(a=>distance(a,outer)),strut,steer};
+}
+function frame(road,dist,options={}){
+ let m=0,p=0,r=0,zz=0,xx=0,active=0;
+ for(const offset of AXLES)for(const x of [-TRACK,TRACK]){
+  const z=dist+offset,h=(support(road,x,z-.12)*.50+support(road,x,z-.54)*.32+support(road,x,z-1.12)*.18)-R;
+  m+=h;p+=h*offset;r+=h*x;zz+=offset*offset;xx+=x*x;
+ }
+ const heave=m/12*.58,pitch=Math.atan(p/zz*.69),roll=Math.atan(r/xx*.72), corners=[];
+ const spin=dist/R,angle=clamp(Number(options.yaw)||0,-.30,.30);
+ const neutralSample=tyreSamples(spin,0),steerSample=angle?tyreSamples(spin,angle):neutralSample;
+ for(let i=0;i<AXLES.length;i++)for(const side of [-1,1]){
+  const selected=i+1===options.axle&&angle!==0,c=getCorner(road,dist,i,side,heave,pitch,roll,selected?angle:0,spin,selected?steerSample:neutralSample);
+  if(Math.abs(c.ground)>.038)active++;corners.push(c);
+ }
  return {corners,heave,pitch,roll,active};
 }
-window.ChassisMotion=Object.freeze({AXLES,TRACK,R,START,END,RATE,roads,clamp,roadHeight,support,frame});
+window.ChassisMotion=Object.freeze({AXLES,TRACK,R,START,END,RATE,FRAME_Y,TERRAIN,TIRE_PROFILE,TIRE_SEGMENTS,CONTACT_GAP,ARM_R,NEUTRAL_SWING,STRUT_GLAND,STEER_GLAND,roads,clamp,roadHeight,meshHeight,support,transform,frame,mix});
 })();
