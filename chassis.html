@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="102实验室六轴整车底盘运动学展示。十二角单元、六台轴级电机泵，观察不同轮迹引起的各轴响应。">
   <title>六轴底盘总览 · 102 实验室</title>
-  <link rel="stylesheet" href="styles/chassis.css?v=chassis1">
+  <link rel="stylesheet" href="styles/chassis.css?v=chassis2">
 </head>
 <body class="ch-page">
   <header class="ch-site">
@@ -65,7 +65,18 @@
       <div class="ch-axis-nav">
         <div class="ch-axishead"><h2 id="ch-inspect-title">轴模块</h2><span>选择 A1–A6 查看左右轮迹</span></div>
         <div class="ch-axles" role="group" aria-label="选择轴模块"><button type="button" data-axle="1" aria-label="查看第 1 轴" aria-pressed="true">A1</button><button type="button" data-axle="2" aria-label="查看第 2 轴" aria-pressed="false">A2</button><button type="button" data-axle="3" aria-label="查看第 3 轴" aria-pressed="false">A3</button><button type="button" data-axle="4" aria-label="查看第 4 轴" aria-pressed="false">A4</button><button type="button" data-axle="5" aria-label="查看第 5 轴" aria-pressed="false">A5</button><button type="button" data-axle="6" aria-label="查看第 6 轴" aria-pressed="false">A6</button></div>
-        <p id="roadNote" class="ch-road-note">横向隆起 · 同轴两轮同步，六轴依次通过。</p>
+        <div class="ch-axle-task">
+          <p id="roadNote" class="ch-road-note">横向隆起 · 同轴两轮同步，六轴依次通过。</p>
+          <button type="button" id="steerCheck" class="ch-steer-check" aria-pressed="false" aria-controls="steerTools">转向铰链检查</button>
+        </div>
+        <div class="ch-steer-tools" id="steerTools" hidden>
+          <div class="ch-steer-range">
+            <label for="steerAngle">转向角</label>
+            <input type="range" id="steerAngle" min="-16" max="16" step="1" value="0" aria-describedby="steerScope">
+            <output id="steerRead" for="steerAngle">0°</output>
+          </div>
+          <p id="steerScope">只看选中轴的连杆与轮转角，暂停直线路况动画；非整车转向策略。</p>
+        </div>
       </div>
       <dl class="ch-readings" aria-label="角单元相对读数">
         <div><dt>选中轴 / 泵</dt><dd id="selectedAxle">A1 · M1</dd></div>
@@ -74,11 +85,11 @@
         <div><dt>车架姿态</dt><dd id="bodyPose">—</dd></div>
       </dl>
     </section>
-    <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。油路着色仅区分供能归属，泵体转动不表示实测流量或转速。</span></footer>
+    <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。摆臂与缸筒保持定长，近景剖面只示意运动关系。油路着色仅区分供能归属，泵体转动不表示实测流量或转速。</span></footer>
   </main>
   <script defer src="vendor/three.min.js?v=chassis1"></script>
   <script defer src="assets/geometry/corner-wheel.js?v=chassis1"></script>
-  <script defer src="app/chassis-motion.js?v=chassis1"></script>
-  <script defer src="app/chassis.js?v=chassis1"></script>
+  <script defer src="app/chassis-motion.js?v=chassis2"></script>
+  <script defer src="app/chassis.js?v=chassis2"></script>
 </body>
 </html>
