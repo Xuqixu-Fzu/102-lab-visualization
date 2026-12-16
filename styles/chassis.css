@@ -179,3 +179,73 @@
 .ch-relief[data-relief-road="speedbump"] #reliefDip,.ch-relief[data-relief-road="leftdip"] #reliefRise{display:none;}
 .ch-stage:has(.ch-fallback:not([hidden])) .ch-relief{display:none;}
 @media(max-width:600px){.ch-relief{left:8px;bottom:8px;width:132px;padding:5px 5px 2px;}.ch-relief svg{max-height:31px;}}
+
+/* Instrument readout: compare the same quantity across L/R, not strings of mixed types. */
+.ch-inspect{grid-template-columns:minmax(245px,.85fr) minmax(0,2.15fr);gap:14px 24px;}
+.ch-axishead h2{font-size:20px;}
+.ch-readout{min-width:0;border:1px solid #3e5550;border-radius:8px;background:#142221;overflow:hidden;}
+.ch-readout-head{display:flex;justify-content:space-between;align-items:center;gap:9px 20px;background:#1d302d;padding:9px 14px;border-bottom:1px solid #39504a;}
+.ch-readout-head>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;}
+.ch-readout-head>div:first-child span{font-size:12px;color:#b5c7bd;}
+.ch-readout-head b{color:#ffe0a8;font:700 19px/1.2 ui-monospace,Consolas,monospace;white-space:nowrap;}
+.ch-readout-mode{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:3px 10px;text-align:right;}
+.ch-readout-mode span{font-size:11.5px;color:#afc4b9;}
+#axleMode{color:#e3efda;font-weight:650;font-size:12px;}
+.ch-readout-grid{display:grid;grid-template-columns:minmax(0,2.7fr) minmax(138px,1fr);align-items:stretch;}
+.ch-paired{width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.35;}
+.ch-metric-col{width:29%;}
+.ch-paired th,.ch-paired td{text-align:center;}
+.ch-paired thead th{padding:6px 3px;color:#d4e1d7;font-size:12px;font-weight:650;background:#1a2a27;border-bottom:1px solid #334844;}
+.ch-paired thead th:nth-child(2){font-weight:450;color:#9fb5aa;}
+.ch-paired tbody th{padding:5px 3px;color:#c4d5cb;font-size:12px;font-weight:570;}
+.ch-paired tbody td{padding:4px 4px 5px;white-space:nowrap;}
+.ch-paired tbody tr+tr :is(th,td){border-top:1px solid #2a3b37;}
+.ch-num,.ch-unit{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;}
+.ch-num{display:inline-block;min-width:4ch;text-align:right;line-height:1.25;font-size:clamp(19px,1.65vw,26px);font-weight:700;color:#edf3ec;letter-spacing:-.04em;}
+.ch-unit{display:inline-block;margin-left:4px;font-size:11px;color:#b8c9bf;}
+.ch-gauge[data-sign="positive"]{--bar-tone:#e8b97e;}
+.ch-gauge[data-sign="negative"]{--bar-tone:#9adddf;}
+.ch-pair-ground .ch-gauge:is([data-sign="positive"],[data-sign="negative"]) .ch-num{color:var(--bar-tone);}
+.ch-pair-stroke .ch-gauge[data-sign="positive"]{--bar-tone:#9fd6a7;}
+.ch-pair-stroke .ch-gauge[data-sign="negative"]{--bar-tone:#b4c4ec;}
+.ch-bar{display:block;position:relative;width:min(76%,106px);height:4px;margin:2px auto 3px;border-radius:2px;background:#354842;}
+.ch-bar::before{content:"";position:absolute;left:50%;width:1px;top:-2px;height:8px;background:#b0bfb6;}
+.ch-bar i{position:absolute;left:50%;top:0;height:4px;width:var(--amount,0%);border-radius:1px;background:var(--bar-tone,#b0bfb6);}
+.ch-gauge[data-sign="negative"] .ch-bar i{left:auto;right:50%;}
+.ch-attitude{border-left:1px solid #3d514b;padding:8px clamp(8px,1.6vw,16px) 6px;background:#172724;}
+.ch-attitude h3{margin:0;color:#dce8de;font-size:13px;}
+.ch-attitude dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:2px 7px;padding:6px 0 3px;}
+.ch-attitude dl>div+div{border-top:1px solid #313f38;}
+.ch-attitude dt{color:#b5c8bc;font-size:12px;white-space:nowrap;}
+.ch-attitude .ch-num{font-size:clamp(17px,1.4vw,23px);}
+.ch-readout .ch-readout-note{border-top:1px solid #364842;padding:6px 10px;color:#adbdaf;font-size:11.5px;line-height:1.45;}
+@media(max-width:850px){.ch-inspect{grid-template-columns:minmax(0,1fr);gap:10px;}}
+@media(max-width:540px){
+ .ch-readout-head{padding:7px 9px;gap:5px;}
+ .ch-readout-head>div:first-child{gap:2px 5px;}
+ .ch-readout-head>div:first-child span{font-size:11.5px;}
+ .ch-readout-head b{font-size:17px;}
+ .ch-readout-mode{gap:1px 7px;}
+ .ch-readout-mode span{font-size:10.5px;}
+ .ch-readout-grid{grid-template-columns:minmax(0,1fr);}
+ .ch-attitude{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;padding:4px 8px;border-left:0;border-top:1px solid #3d514b;}
+ .ch-attitude h3{font-size:12px;}
+ .ch-attitude dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;}
+ .ch-attitude dl>div{justify-content:center;gap:2px;padding:2px 0;}
+ .ch-attitude dl>div+div{border-top:0;border-left:1px solid #394c46;}
+ .ch-attitude dt{font-size:11px;}
+ .ch-attitude .ch-num{min-width:3.6ch;}
+ .ch-readout .ch-readout-note{padding-inline:8px;}
+}
+
+/* Each axle has two mini-marks for its wheel tracks, sharing the readout zero. */
+.ch-axles button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:46px}
+.ch-axles button[data-contact="true"]::after{display:none}
+.ch-axis-tracks{display:flex;justify-content:center;position:relative;gap:4px;width:21px;height:17px;}
+.ch-axis-tracks::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#a0b6a982;}
+.ch-axis-tracks i{position:relative;top:50%;width:4px;height:var(--level,0%);border-radius:1px;transform:translateY(-100%);background:#e8b97e;}
+.ch-axis-tracks i[data-sign="negative"]{transform:none;background:#9adddf;}
+.ch-axis-nav .ch-track-key{padding-top:5px;color:#afc2b6;font-size:11px;line-height:1.4;}
+.ch-page .ch-jump-readings{font-weight:650;color:#d1dfd4;white-space:nowrap;min-height:28px;display:inline-flex;align-items:center;}
+.ch-jump-readings:hover{text-decoration:underline;}
+#modelReadout{scroll-margin-top:12px;}

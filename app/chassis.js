@@ -8,8 +8,10 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const params=new URLSearchParams(location.search);
 const firstRoad=Object.hasOwn(roads,params.get('road'))?params.get('road'):'speedbump';
 const firstAxle=clamp(Number(params.get('axle'))||1,1,6)|0;
-const state={road:firstRoad,dist:-1.5,speed:1,axle:firstAxle,camera:'iso',power:true,bend:!!Path&&params.get('bend')==='1',truck:params.get('truck')!=='0',playing:!reduced.matches,zoom:1,yaw:firstRoad==='leftdip'?-1.01:1.01,pitch:.61};
-let renderer=null,note='',scene=null,camera=null,terrain=null,rig=null,body=null,finish=null,truckShell=null,modules=[],wheels=[],pins=[],scratch=null,dirty=true,visible=true,last=0,rendered=0,contextLost=false;
+const rawPosition=params.get('at'),firstPosition=rawPosition!==null&&rawPosition.trim()!==''?Number(rawPosition):NaN;
+const pinned=Number.isFinite(firstPosition);
+const state={road:firstRoad,dist:pinned?START+clamp(firstPosition,0,END-START):-1.5,speed:1,axle:firstAxle,camera:'iso',power:true,bend:!!Path&&params.get('bend')==='1',truck:params.get('truck')!=='0',playing:!pinned&&!reduced.matches,zoom:1,yaw:firstRoad==='leftdip'?-1.01:1.01,pitch:.61};
+let renderer=null,note='',scene=null,camera=null,terrain=null,rig=null,body=null,finish=null,truckShell=null,modules=[],wheels=[],pins=[],scratch=null,dirty=true,visible=true,readoutVisible=false,last=0,rendered=0,contextLost=false;
 const PI=Math.PI, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const frameMatrix=new T.Matrix4(), bodyQuat=new T.Quaternion();
 const hardware={axles:6,corners:12,pumps:6,powerLinks:12,byAxle:AXLES.map((_,i)=>({axle:i+1,pump:'M'+(i+1),corners:['L'+(i+1),'R'+(i+1)]}))};
@@ -435,6 +437,19 @@ function updatePins(box){
 }
 function mm(v){const n=Math.round(v*1000);return (n>0?'+':'')+n+' mm';}
 function deg(v){return (v>=.00088?'+':'')+(v*180/PI).toFixed(1)+'°';}
+const gaugeCache=new Map();
+function gauge(id,value,unit,scale){
+ if(!gaugeCache.has(id)){
+  const el=$(id);gaugeCache.set(id,el?{el,number:el.querySelector('.ch-num'),bar:el.querySelector('.ch-bar'),last:null}:null);
+ }
+ const g=gaugeCache.get(id);if(!g)return;
+ const n=unit==='mm'?Math.round(value*1000):Math.round(value*180/PI*10)/10;
+ const label=(n>0?'+':'')+(unit==='mm'?String(n):n.toFixed(1));
+ if(g.last===label)return;
+ g.last=label;g.number.textContent=label;
+ g.el.dataset.sign=n<0?'negative':n>0?'positive':'zero';
+ if(g.bar)g.bar.style.setProperty('--amount',Math.min(Math.abs(n)/scale,1)*50+'%');
+}
 function updateHUD(f){
  const active=state.axle-1,c1=f.corners[active*2],c2=f.corners[active*2+1],dist=state.dist-START;
  setText('positionDisplay',dist.toFixed(1)+' m');setText('timeDisplay',(dist/RATE).toFixed(1)+' s');
@@ -445,10 +460,28 @@ function updateHUD(f){
  setText('bodyPose','俯仰 '+deg(f.pitch)+' · 侧倾 '+deg(f.roll));
  const label=state.steerTest?'检查':f.route?'协同':'直行';
  setText('bendRead',label+' · 左 '+deg(c1.yaw)+' / 右 '+deg(c2.yaw));
+ setText('axleMode',state.steerTest?'铰链检查':f.route?'协同过弯':'直行');
+ for(const [side,c] of [['L',c1],['R',c2]]){
+  gauge('ground'+side,c.ground,'mm',300);
+  gauge('stroke'+side,c.comp,'mm',300);
+  gauge('turn'+side,c.yaw,'deg');
+ }
+ gauge('pitchValue',f.pitch,'deg');
+ gauge('rollValue',f.roll,'deg');
  const slider=$('timeline');if(slider){slider.value=dist.toFixed(2);slider.setAttribute('aria-valuetext',(dist/RATE).toFixed(1)+' 秒，前进 '+dist.toFixed(1)+' 米');}
  for(const el of document.querySelectorAll('[data-axle]')){
   const i=2*(Number(el.dataset.axle)-1),a=f.corners[i],b=f.corners[i+1];
-  if(a&&b)el.dataset.contact=String(Math.abs(a.ground)>.038||Math.abs(b.ground)>.038);
+  if(a&&b) {
+   el.dataset.contact=String(Math.abs(a.ground)>.038||Math.abs(b.ground)>.038);
+   const tracks=el.querySelectorAll('.ch-axis-tracks i');
+   for(const [k,c] of [a,b].entries()){
+    const rail=tracks[k];if(!rail)continue;
+    const n=Math.round(c.ground*1000), last=rail.dataset.level;
+    if(last===String(n))continue;
+    rail.dataset.level=n;rail.dataset.sign=n<0?'negative':n>0?'positive':'zero';
+    rail.style.setProperty('--level',Math.min(Math.abs(n)/300,1)*47+'%');
+   }
+  }
  }
 }
 let reliefKey='';
@@ -558,21 +591,25 @@ canvas.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{last=0;dirty=true;});
 window.addEventListener('pagehide',()=>play(false));
 reduced.addEventListener?.('change',e=>{if(e.matches)play(false);});
-if('IntersectionObserver' in window){new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;last=0;dirty=true;},{rootMargin:'80px'}).observe(canvas.parentElement);}
+if('IntersectionObserver' in window){
+ new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;last=0;dirty=true;},{rootMargin:'80px'}).observe(canvas.parentElement);
+ const panel=$('modelReadout');if(panel)new IntersectionObserver(([entry])=>{readoutVisible=entry.isIntersecting;last=0;dirty=true;}).observe(panel);
+}
 if('ResizeObserver' in window)new ResizeObserver(()=>{dirty=true;}).observe(canvas.parentElement);
 else window.addEventListener('resize',()=>{dirty=true;});
 if(contextLost)visible=true;
 function animate(t){
- if((visible||contextLost)&&!document.hidden&&(dirty||state.playing)){
+ const active=visible||readoutVisible||contextLost;
+ if(!document.hidden&&(dirty||(active&&state.playing))){
   let finished=false;
   if(state.playing&&last)state.dist=Math.min(END,state.dist+clamp((t-last)/1000,0,.05)*RATE*state.speed);
   if(state.dist>=END-.00001&&state.playing){state.playing=false;finished=true;}
-  const f=setupPose(),box=renderer&&!contextLost?camFit():null;
+  const f=setupPose(),box=renderer&&visible&&!contextLost?camFit():null;
   if(box){updatePins(box);renderer.render(scene,camera);rendered++;}
   current=f;if(dirty||t-hudTime>=60){updateHUD(f);hudTime=t;}
   dirty=false;if(finished)staticUI();
  }
- last=(visible||contextLost)&&state.playing&&!document.hidden?t:0;
+ last=active&&state.playing&&!document.hidden?t:0;
  requestAnimationFrame(animate);
 }
 window.ChassisOverview=Object.freeze({wheelClearance,snapshot:()=>{
