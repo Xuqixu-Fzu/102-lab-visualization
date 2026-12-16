@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="102实验室六轴整车底盘运动学展示。十二角单元、六台轴级电机泵，观察不同轮迹引起的各轴响应。">
   <title>六轴底盘总览 · 102 实验室</title>
-  <link rel="stylesheet" href="styles/chassis.css?v=chassis6">
+  <link rel="stylesheet" href="styles/chassis.css?v=chassis7">
 </head>
 <body class="ch-page">
   <header class="ch-site">
@@ -57,7 +57,7 @@
             <button type="button" id="zoomOut" aria-label="缩小">−</button><button type="button" id="zoomIn" aria-label="放大">+</button>
           </div>
         </div>
-        <figcaption class="ch-scenefoot"><span>运动学演示 · 每轴一泵，分别供能左右角单元</span><span class="ch-keyhint">拖动旋转 · 使用 + / − 缩放</span></figcaption>
+        <figcaption class="ch-scenefoot"><span>运动学演示 · 每轴一泵，分别供能左右角单元</span><a class="ch-jump-readings" href="#modelReadout">查看轴模块读数 ↓</a></figcaption>
       </figure>
       <div class="ch-transport">
         <div class="ch-playarea">
@@ -71,8 +71,9 @@
     </section>
     <section class="ch-inspect" aria-labelledby="ch-inspect-title">
       <div class="ch-axis-nav">
-        <div class="ch-axishead"><h2 id="ch-inspect-title">轴模块</h2><span>选择 A1–A6 查看左右轮迹</span></div>
-        <div class="ch-axles" role="group" aria-label="选择轴模块"><button type="button" data-axle="1" aria-label="查看第 1 轴" aria-pressed="true">A1</button><button type="button" data-axle="2" aria-label="查看第 2 轴" aria-pressed="false">A2</button><button type="button" data-axle="3" aria-label="查看第 3 轴" aria-pressed="false">A3</button><button type="button" data-axle="4" aria-label="查看第 4 轴" aria-pressed="false">A4</button><button type="button" data-axle="5" aria-label="查看第 5 轴" aria-pressed="false">A5</button><button type="button" data-axle="6" aria-label="查看第 6 轴" aria-pressed="false">A6</button></div>
+        <div class="ch-axishead"><h2 id="ch-inspect-title">轴模块</h2><span>选一轴，对照左右角单元</span></div>
+        <div class="ch-axles" role="group" aria-label="选择轴模块"><button type="button" data-axle="1" aria-label="查看第 1 轴" aria-pressed="true"><span>A1</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="2" aria-label="查看第 2 轴" aria-pressed="false"><span>A2</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="3" aria-label="查看第 3 轴" aria-pressed="false"><span>A3</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="4" aria-label="查看第 4 轴" aria-pressed="false"><span>A4</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="5" aria-label="查看第 5 轴" aria-pressed="false"><span>A5</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="6" aria-label="查看第 6 轴" aria-pressed="false"><span>A6</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button></div>
+        <p class="ch-track-key">轴位细条：左 / 右轮迹高程</p>
         <div class="ch-axle-task">
           <p id="roadNote" class="ch-road-note">横向隆起 · 同轴两轮同步，六轴依次通过。</p>
           <button type="button" id="steerCheck" class="ch-steer-check" aria-pressed="false" aria-controls="steerTools">转向铰链检查</button>
@@ -86,13 +87,45 @@
           <p id="steerScope">只看选中轴的连杆与轮转角，暂停路线回放；不代表整车转向策略。</p>
         </div>
       </div>
-      <dl class="ch-readings" aria-label="角单元相对读数">
-        <div><dt>选中轴 / 泵</dt><dd id="selectedAxle">A1 · M1</dd></div>
-        <div><dt>左轮迹 / 相对行程</dt><dd id="axleLeft">—</dd></div>
-        <div><dt>右轮迹 / 相对行程</dt><dd id="axleRight">—</dd></div>
-        <div><dt>车架姿态</dt><dd id="bodyPose">—</dd></div>
-        <div class="ch-bend-read"><dt>选中轴转角</dt><dd id="bendRead">直行 · 左右轮 0.0°</dd></div>
-      </dl>
+      <div class="ch-readout" id="modelReadout" role="region" tabindex="-1" aria-label="模型读数">
+        <header class="ch-readout-head">
+          <div><span>当前轴 / 泵</span><b id="selectedAxle">A1 · M1</b></div>
+          <div class="ch-readout-mode"><span id="axleMode">直行</span><span>运动学示意 · 非实测</span></div>
+        </header>
+        <div class="ch-readout-grid">
+          <table class="ch-paired">
+            <caption class="ch-sr">选中轴左右角单元对照</caption>
+            <colgroup><col><col class="ch-metric-col"><col></colgroup>
+            <thead><tr><th scope="col">左角单元</th><th scope="col">指标</th><th scope="col">右角单元</th></tr></thead>
+            <tbody>
+              <tr class="ch-pair-ground">
+                <td id="groundL" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">mm</span><span class="ch-bar" aria-hidden="true"><i></i></span></td>
+                <th scope="row">轮迹高程</th>
+                <td id="groundR" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">mm</span><span class="ch-bar" aria-hidden="true"><i></i></span></td>
+              </tr>
+              <tr class="ch-pair-stroke">
+                <td id="strokeL" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">mm</span><span class="ch-bar" aria-hidden="true"><i></i></span></td>
+                <th scope="row">悬架相对行程</th>
+                <td id="strokeR" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">mm</span><span class="ch-bar" aria-hidden="true"><i></i></span></td>
+              </tr>
+              <tr>
+                <td id="turnL" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">°</span></td>
+                <th scope="row">车轮转角</th>
+                <td id="turnR" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">°</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <section class="ch-attitude" aria-labelledby="ch-attitude-title">
+            <h3 id="ch-attitude-title">整车姿态</h3>
+            <dl>
+              <div><dt>俯仰</dt><dd id="pitchValue"><span class="ch-num">—</span><span class="ch-unit">°</span></dd></div>
+              <div><dt>侧倾</dt><dd id="rollValue"><span class="ch-num">—</span><span class="ch-unit">°</span></dd></div>
+            </dl>
+          </section>
+        </div>
+        <p class="ch-readout-note">高程相对平路 · 行程正为压缩、负为伸长 · 转角正为向右</p>
+        <div hidden><span id="axleLeft">—</span><span id="axleRight">—</span><span id="bodyPose">—</span><span id="bendRead">—</span></div>
+      </div>
     </section>
     <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。协同转向为运动学示意，暖、冷色等高线分别标出凸起和凹陷，不改变路面高度。透明外壳由驾驶室和同车架货厢组成。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
   </main>
@@ -101,6 +134,6 @@
   <script defer src="app/chassis-motion.js?v=chassis5"></script>
   <script defer src="app/chassis-finish.js?v=chassis5"></script>
   <script defer src="app/chassis-shell.js?v=chassis6"></script>
-  <script defer src="app/chassis.js?v=chassis6"></script>
+  <script defer src="app/chassis.js?v=chassis7"></script>
 </body>
 </html>
