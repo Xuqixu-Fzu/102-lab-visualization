@@ -73,8 +73,8 @@ function tyreGround(sample,h,x,z,struct=false){
  const a=sample[sampleI];
  return {requiredY:max,contactX:x+a[0],contactZ:z+a[2],profileY:a[1],height:h(x+a[0],z+a[2])};
 }
-function support(road,x,z){
- const h=heights[road]||heights.speedbump;
+function support(road,x,z){return supportOn(heights[road]||heights.speedbump,x,z);}
+function supportOn(h,x,z){
  let best=h(x,z)+R;
  for(let i=-9;i<=9;i++){
   const d=i*.0575;
@@ -106,21 +106,29 @@ function actuator(a,b,gland,rod,ports){
  return {base:a,eye:b,gland:at(gland),piston:at(pistonDepth),axis,length,barrel:gland,rod,exposed:length-gland,bores,pistonDepth,ports,portMargin};
 }
 const neutralStrut=2.175-.835-.255;
-function getCorner(road,dist,i,side,heave,pitch,roll,yaw,spin,samples){
- const h=heights[road]||heights.speedbump,z=AXLES[i];
+function getCorner(road,dist,i,side,heave,pitch,roll,yaw,spin,samples,surface=null){
+ const h=surface||(heights[road]||heights.speedbump),z=AXLES[i],origin=surface?0:dist;
  const shape=samples;
  const error=(theta)=>{
   const p=atTheta(i,side,theta,heave,pitch,roll,yaw);
-  return p.hub[1]-tyreGround(shape,h,p.hub[0],dist+p.hub[2])-CONTACT_GAP;
+  return p.hub[1]-tyreGround(shape,h,p.hub[0],origin+p.hub[2])-CONTACT_GAP;
  };
  let lo=SWING_MIN,hi=SWING_MAX, eLo=error(lo),eHi=error(hi),limited=false;
  if(eLo>0||eHi<0){limited=true;lo=hi=eLo>0?lo:hi;}
- else for(let k=0;k<15;k++){
+ else if(surface){
+  // Bracketed secant updates converge quickly on the shallow road grades; keep a bounded fallback.
+  for(let k=0;k<16;k++){
+   const span=hi-lo,guess=lo-eLo*span/(eHi-eLo);
+   const a=k%4===3?(lo+hi)*.5:clamp(guess,lo+span*.045,hi-span*.045),ea=error(a);
+   if(Math.abs(ea)<.000018){lo=hi=a;break;}
+   if(ea>0){hi=a;eHi=ea;}else{lo=a;eLo=ea;}
+  }
+ }else for(let k=0;k<15;k++){
   const a=(lo+hi)*.5;
   if(error(a)>0)hi=a;else lo=a;
  }
  const swing=(lo+hi)*.5,p=atTheta(i,side,swing,heave,pitch,roll,yaw);
- const {outer,king,hub}=p, groundInfo=tyreGround(shape,h,hub[0],dist+hub[2],true);
+ const {outer,king,hub}=p, groundInfo=tyreGround(shape,h,hub[0],origin+hub[2],true);
  const inner=[PIN_Z_A,PIN_Z_B].map(d=>transform([side*PIN_X,PIN_Y,z+d],heave,pitch,roll));
  const upper=transform([side*STRUT_UP[0],STRUT_UP[1],z+STRUT_UP[2]],heave,pitch,roll);
  const lower=[king[0]+side*STRUT_DOWN[0],king[1]+STRUT_DOWN[1],king[2]+STRUT_DOWN[2]];
@@ -131,23 +139,48 @@ function getCorner(road,dist,i,side,heave,pitch,roll,yaw,spin,samples){
  const carrierLow=[king[0],king[1]-.235,king[2]],carrierHigh=[king[0],king[1]+.259,king[2]];
  const forkRoot=[king[0],king[1]+.217,king[2]+.009],forkFront=[lower[0],lower[1],lower[2]+.084],forkBack=[lower[0],lower[1],lower[2]-.084];
  const mount={carrierLow,carrierHigh,forkRoot,forkFront,forkBack};
- return {axle:i+1,side:side<0?'L':'R',x:hub[0],offset:z,z:dist+hub[2],ground:h(hub[0],dist+hub[2]),hubY:hub[1],upperY:upper[1],
+ return {axle:i+1,side:side<0?'L':'R',x:hub[0],offset:z,z:dist+hub[2],ground:h(hub[0],origin+hub[2]),hubY:hub[1],upperY:upper[1],
   groundGap:hub[1]-groundInfo.requiredY,contact:groundInfo,limited,stroke:strut.length,comp:neutralStrut-strut.length,spin,yaw,swing,hub,king,outer,inner,armLengths:inner.map(a=>distance(a,outer)),strut,steer,mount};
 }
 function frame(road,dist,options={}){
+ const track=options.bend?window.ChassisPath:null,route=track?track.pose(dist):null;
+ let surface=null;
+ if(route){
+  const height=track.surface(road,TERRAIN,roadHeight),c=Math.cos(route.heading),s=Math.sin(route.heading);
+  surface=(x,z)=>height(route.x+c*x+s*z,route.z-s*x+c*z);
+ }
+ const lookup=surface||(heights[road]||heights.speedbump),base=surface?0:dist;
  let m=0,p=0,r=0,zz=0,xx=0,active=0;
  for(const offset of AXLES)for(const x of [-TRACK,TRACK]){
-  const z=dist+offset,h=(support(road,x,z-.12)*.50+support(road,x,z-.54)*.32+support(road,x,z-1.12)*.18)-R;
+  const z=base+offset,h=(supportOn(lookup,x,z-.12)*.50+supportOn(lookup,x,z-.54)*.32+supportOn(lookup,x,z-1.12)*.18)-R;
   m+=h;p+=h*offset;r+=h*x;zz+=offset*offset;xx+=x*x;
  }
- const heave=m/12*.58,pitch=Math.atan(p/zz*.69),roll=Math.atan(r/xx*.72), corners=[];
+ const heave=m/12*.58,pitch=Math.atan(p/zz*.69),roll=Math.atan(r/xx*.72),corners=[];
  const spin=dist/R,angle=clamp(Number(options.yaw)||0,-.30,.30);
  const neutralSample=tyreSamples(spin,0),steerSample=angle?tyreSamples(spin,angle):neutralSample;
  for(let i=0;i<AXLES.length;i++)for(const side of [-1,1]){
-  const selected=i+1===options.axle&&angle!==0,c=getCorner(road,dist,i,side,heave,pitch,roll,selected?angle:0,spin,selected?steerSample:neutralSample);
+  let c;
+  const manual=i+1===options.axle&&(angle!==0||options.steerTest);
+  if(!route){
+   c=getCorner(road,dist,i,side,heave,pitch,roll,manual?angle:0,spin,manual?steerSample:neutralSample);
+  }else{
+   const k=route.curvature,x=side*TRACK,z=AXLES[i];
+   const phase=track.roll(dist,x,z)/R;
+   const tangent=(u,v)=>Math.atan2(k*v,1-k*u);
+   let yaw=manual?angle:tangent(x,z);
+   c=getCorner(road,dist,i,side,heave,pitch,roll,yaw,phase,tyreSamples(phase,yaw),surface);
+   if(!manual){
+    const better=tangent(c.hub[0],c.hub[2]);
+    if(Math.abs(better-yaw)>.00014){
+     yaw=better;c=getCorner(road,dist,i,side,heave,pitch,roll,yaw,phase,tyreSamples(phase,yaw),surface);
+    }
+   }
+   c.referenceYaw=tangent(c.hub[0],c.hub[2]);c.manualYaw=manual;
+   c.rollPath=phase*R-START;
+  }
   if(Math.abs(c.ground)>.038)active++;corners.push(c);
  }
- return {corners,heave,pitch,roll,active};
+ return {corners,heave,pitch,roll,active,route,roadOriginZ:base};
 }
 window.ChassisMotion=Object.freeze({AXLES,TRACK,R,START,END,RATE,FRAME_Y,TERRAIN,TIRE_PROFILE,TIRE_SEGMENTS,CONTACT_GAP,ARM_R,NEUTRAL_SWING,STRUT_GLAND,STEER_GLAND,roads,clamp,roadHeight,meshHeight,support,transform,frame,mix});
 })();

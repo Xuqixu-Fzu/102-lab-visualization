@@ -147,3 +147,20 @@
 .ch-steer-range output{justify-self:end;color:#ffe3b1;font:650 13px/1.25 ui-monospace,Consolas,monospace;}
 @media(max-width:600px){.ch-page .ch-steer-check{min-height:42px;}.ch-axle-task .ch-road-note{font-size:12px;}.ch-steer-range{min-height:42px;}}
 @media(max-width:350px){.ch-page .ch-steer-check{padding-inline:6px;font-size:11.5px;}.ch-steer-tools{padding-inline:6px;}}
+
+/* Route selection stays independent of the run mode and display layers. */
+.ch-vehicle-tools{display:flex;align-items:center;gap:6px 15px;}
+.ch-vehicle-tools .ch-power{padding-inline:4px;cursor:pointer;}
+.ch-vehicle-tools .ch-power:hover{color:#eff4e9;}
+.ch-vehicle-tools .ch-bend{border-right:1px solid var(--ch-seam);padding-right:14px;}
+.ch-bend input{accent-color:#e0bc86;}
+.ch-bend:has(input:checked){color:#ffe0aa;}
+.ch-readings .ch-bend-read{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;border-left:0;border-top:1px solid var(--ch-seam);padding:5px 0 0;}
+.ch-bend-read dd{margin:0;color:#d2e0d3;font-size:13px;}
+@media(max-width:640px){
+ .ch-controlrow{display:grid;grid-template-columns:minmax(0,1fr);padding-block:4px;gap:2px;}
+ .ch-road{min-width:0;}
+ .ch-vehicle-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px 3px;border-top:1px solid var(--ch-seam);}
+ .ch-vehicle-tools .ch-power{min-height:37px;justify-content:center;padding-inline:2px;}
+ .ch-vehicle-tools .ch-bend{padding-right:3px;}
+}

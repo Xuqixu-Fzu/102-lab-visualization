@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const $=id=>document.getElementById(id), T=window.THREE, M=window.ChassisMotion;
+const $=id=>document.getElementById(id), T=window.THREE, M=window.ChassisMotion, Path=window.ChassisPath;
 const canvas=$('chassisCanvas');
 if(!canvas||!M||!T){if($('sceneStatus'))$('sceneStatus').textContent='三维资源未加载';return;}
 const {AXLES,TRACK,R,START,END,RATE,FRAME_Y,TIRE_PROFILE,TIRE_SEGMENTS,roads,clamp,roadHeight,meshHeight}=M;
@@ -8,8 +8,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const params=new URLSearchParams(location.search);
 const firstRoad=Object.hasOwn(roads,params.get('road'))?params.get('road'):'speedbump';
 const firstAxle=clamp(Number(params.get('axle'))||1,1,6)|0;
-const state={road:firstRoad,dist:-1.5,speed:1,axle:firstAxle,camera:'iso',power:true,playing:!reduced.matches,zoom:1,yaw:firstRoad==='leftdip'?-1.01:1.01,pitch:.61};
-let renderer=null,note='',scene=null,camera=null,terrain=null,body=null,modules=[],wheels=[],pins=[],scratch=null,dirty=true,visible=true,last=0,rendered=0,contextLost=false;
+const state={road:firstRoad,dist:-1.5,speed:1,axle:firstAxle,camera:'iso',power:true,bend:!!Path&&params.get('bend')==='1',truck:params.get('truck')!=='0',playing:!reduced.matches,zoom:1,yaw:firstRoad==='leftdip'?-1.01:1.01,pitch:.61};
+let renderer=null,note='',scene=null,camera=null,terrain=null,rig=null,body=null,finish=null,truckShell=null,modules=[],wheels=[],pins=[],scratch=null,dirty=true,visible=true,last=0,rendered=0,contextLost=false;
 const PI=Math.PI, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const frameMatrix=new T.Matrix4(), bodyQuat=new T.Quaternion();
 const hardware={axles:6,corners:12,pumps:6,powerLinks:12,byAxle:AXLES.map((_,i)=>({axle:i+1,pump:'M'+(i+1),corners:['L'+(i+1),'R'+(i+1)]}))};
@@ -124,7 +124,7 @@ function pump(i){
  return {g,casing,rotNode,i};
 }
 function makeBody(){
- body=new T.Group();scene.add(body);
+ body=new T.Group();rig.add(body);
  for(const x of [-.78,.78]){
   body.add(box(.16,.22,12.36,standard.frame,V(x,0,-.03)),
    box(.238,.066,12.37,standard.side,V(x,.135,-.03)),box(.232,.068,12.36,standard.dark,V(x,-.138,-.03)));
@@ -204,7 +204,7 @@ function makeBody(){
   const shadow=new T.Mesh(shadowGeo,shadowMat);shadow.scale.set(.63,1,.48);shadow.renderOrder=1;
   const flex=Array.from({length:4},(_,j)=>flexTube(j<2?standard.oilA:standard.oilB));
   const ends=flex.map(()=>cylinder(.030,1,standard.cap,null,'y',12));
-  scene.add(w.unit,barrel,rod,collar,steerCollar,link,arm,upright,spindle,bearingSeat,steerKnuckle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,
+  rig.add(w.unit,barrel,rod,collar,steerCollar,link,arm,upright,spindle,bearingSeat,steerKnuckle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,
    ...flex.map(x=>x.m),...ends);
   wheels.push({w,barrel,rod,collar,steerCollar,link,arm,upright,spindle,bearingSeat,steerKnuckle,carrierLink,fork1,fork2,forkPin,steerArm,eyeTop,eyeBottom,joint,sl,steerBarrel,steerRod,shadow,flex,ends,i,side});
  }
@@ -214,31 +214,52 @@ function paintRoad(){
  if(!scene)return;
  if(terrain){scene.remove(terrain);terrain.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material&&x.material!==standard.stripe){if(Array.isArray(x.material))x.material.forEach(m=>m.dispose());else x.material.dispose();}});}
  terrain=new T.Group();
- const a=TERRAIN,nx=a.nx,nz=a.nz,p=[],c=[],ids=[];
- const grit=(i,j)=>(((i*31+j*127+13)*37%29)-14)*.0015;
+ const a=TERRAIN,nx=a.nx,nz=a.nz,p=[],c=[],uv=[],ids=[];
+ const bend=state.bend&&Path,map=bend?Path.surface(state.road,TERRAIN,roadHeight):null;
+ const place=(x,z)=>bend?Path.point(x,z):[x,z];
+ const floor=(x,z)=>{
+  if(!map)return meshHeight(state.road,x,z);
+  const at=place(x,z);return map(at[0],at[1]);
+ };
+ const grit=(i,j)=>(((i*31+j*127+13)*37%29)-14)*.0008;
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
   const x=a.x0+(a.x1-a.x0)*i/nx,z=a.z0+(a.z1-a.z0)*j/nz,y=roadHeight(state.road,x,z);
-  p.push(x,y,z);
-  const shoulder=Math.abs(x)>=3.10, base=shoulder?[.30,.326,.298]:[.215,.251,.253], v=grit(i,j), lane=.019*Math.exp(-Math.pow((Math.abs(x)-TRACK)/.29,2));
-  const contour=clamp(Math.abs(y)*.12,0,.027);
+  const at=place(x,z);p.push(at[0],y,at[1]);uv.push(x*.57,z*.57);
+  const shoulder=Math.abs(x)>=3.14,base=shoulder?[.39,.425,.366]:[.246,.277,.279],v=grit(i,j),lane=.012*Math.exp(-Math.pow((Math.abs(x)-TRACK)/.29,2));
+  const contour=clamp(Math.abs(y)*.042,0,.018);
   c.push(base[0]+v+lane+contour,base[1]+v+lane,base[2]+v+lane);
   if(i<nx&&j<nz){const q=j*(nx+1)+i;ids.push(q,q+nx+1,q+1,q+1,q+nx+1,q+nx+2);}
  }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ids);g.computeVertexNormals();
- const shade=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ids);g.computeVertexNormals();
+ const shade=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,map:finish?.asphalt||null,
+  bumpMap:finish?.asphalt||null,bumpScale:.011,roughnessMap:finish?.grain||null,envMapIntensity:.23});
  const r=new T.Mesh(g,shade);terrain.add(r);
+ // The flat extensions only carry the drawing beyond the calibrated road interval.
+ // All tyre contact remains on the original triangle grid above.
+ for(const [zA,zB] of [[a.z0-27,a.z0],[a.z1,a.z1+31]]){
+  const pp=[],cc=[],tt=[],ix=[];
+  for(const z of [zA,zB])for(let i=0;i<=nx;i++){
+   const x=a.x0+(a.x1-a.x0)*i/nx,at=place(x,z);
+   pp.push(at[0],0,at[1]);tt.push(x*.57,z*.57);
+   cc.push(...(Math.abs(x)>=3.14?[.39,.425,.366]:[.246,.277,.279]));
+  }
+  for(let i=0;i<nx;i++)ix.push(i,i+nx+1,i+1,i+1,i+nx+1,i+nx+2);
+  const ext=new T.BufferGeometry();
+  ext.setAttribute('position',new T.Float32BufferAttribute(pp,3));ext.setAttribute('color',new T.Float32BufferAttribute(cc,3));
+  ext.setAttribute('uv',new T.Float32BufferAttribute(tt,2));ext.setIndex(ix);ext.computeVertexNormals();terrain.add(new T.Mesh(ext,shade));
+ }
  function ribbon(x0,x1,z0,z1,color){
   const v=[],ix=[],steps=Math.ceil((z1-z0)*10);
   for(let k=0;k<=steps;k++){
    const z=z0+(z1-z0)*k/steps;
-   v.push(x0,meshHeight(state.road,x0,z)+.012,z,x1,meshHeight(state.road,x1,z)+.012,z);
+   const l=place(x0,z),r=place(x1,z);v.push(l[0],floor(x0,z)+.014,l[1],r[0],floor(x1,z)+.014,r[1]);
    const i=k*2;if(k<steps)ix.push(i,i+2,i+1,i+1,i+2,i+3);
   }
   const q=new T.BufferGeometry();q.setAttribute('position',new T.Float32BufferAttribute(v,3));q.setIndex(ix);q.computeVertexNormals();
   terrain.add(new T.Mesh(q,new T.MeshBasicMaterial({color,transparent:true,opacity:.68})));
  }
- ribbon(-3.12,-3.075,a.z0,a.z1,0x93988c);ribbon(3.075,3.12,a.z0,a.z1,0x93988c);
- for(let z=-14;z<43;z+=2.4)ribbon(-.021,.021,z,z+.64,0x7d8b88);
+ ribbon(-3.12,-3.075,a.z0-25,a.z1+28,0xbac1aa);ribbon(3.075,3.12,a.z0-25,a.z1+28,0xbac1aa);
+ for(let z=a.z0-24;z<a.z1+27;z+=2.4)ribbon(-.021,.021,z,z+.83,0xc4c8b7);
  for(const {z,x,w} of roads[state.road].markers){
   for(let s=-.32;s<=.34;s+=.30){
    const v=[],q=[],span=16;
@@ -255,14 +276,16 @@ function paintRoad(){
 }
 function initRenderer(){
  renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:'high-performance'});
- renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;
- renderer.setClearColor(0xd4d8d2,1);
- scene=new T.Scene();scene.background=new T.Color(0xd4d8d2);scene.fog=new T.Fog(0xd4d8d2,21,53);
- camera=new T.OrthographicCamera(-8,8,5,-5,.1,100);
- scene.add(new T.HemisphereLight(0xe2eef0,0x737b75,2.1));
- const main=new T.DirectionalLight(0xffecd5,2.47);main.position.set(-5,12,8);scene.add(main);
- const fill=new T.DirectionalLight(0xb7d2d6,1.15);fill.position.set(7,4,-12);scene.add(fill);
- const ground=box(110,.1,110,mat(0xa7aea4,.91,.00),V(0,-.34,0));scene.add(ground);
+ renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+ renderer.setClearColor(0xb5c6c0,1);
+ scene=new T.Scene();scene.background=new T.Color(0xb5c6c0);scene.fog=new T.Fog(0xb5c6c0,25,62);
+ camera=new T.OrthographicCamera(-8,8,5,-5,.1,120);
+ scene.add(new T.HemisphereLight(0xe2eef0,0x8e998e,1.29));
+ const main=new T.DirectionalLight(0xffecd5,2.64);main.position.set(-6,10,8);scene.add(main);
+ const fill=new T.DirectionalLight(0xc6dade,.69);fill.position.set(6,5,-11);scene.add(fill);
+ const ground=box(141,.1,145,mat(0x9ba89c,.97,.00),V(5,-.343,12));scene.add(ground);
+ if(window.ChassisFinish)finish=window.ChassisFinish.prepare(T,renderer,scene,standard);
+ rig=new T.Group();rig.name='Vehicle chassis route';scene.add(rig);
  const c=document.createElement('canvas');c.width=128;c.height=128;
  const ctx=c.getContext('2d'),grad=ctx.createRadialGradient(64,64,2,64,64,64);
  grad.addColorStop(0,'rgba(21,24,23,.55)');grad.addColorStop(.42,'rgba(21,24,23,.32)');grad.addColorStop(1,'rgba(21,24,23,0)');
@@ -270,15 +293,20 @@ function initRenderer(){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
  shadowGeo=new T.PlaneGeometry(1,1);shadowGeo.rotateX(-PI/2);
  shadowMat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
- makeBody();paintRoad();
+ makeBody();if(window.ChassisShell){truckShell=window.ChassisShell.create(T);truckShell.group.name="Transparent body shell";body.add(truckShell.group);}paintRoad();
 }
 scratch=V();
 function setupPose(){
  const angle=state.steerTest?state.steerAngle*PI/180:0;
- const f=M.frame(state.road,state.dist,{axle:state.axle,yaw:angle});
+ const f=M.frame(state.road,state.dist,{axle:state.axle,yaw:angle,bend:state.bend,steerTest:state.steerTest});
+ const r=f.route,roadMap=r?Path.surface(state.road,TERRAIN,roadHeight):null;
+ const cYaw=r?Math.cos(r.heading):1,sYaw=r?Math.sin(r.heading):0;
+ const surface=roadMap?(x,z)=>roadMap(r.x+cYaw*x+sYaw*z,r.z-sYaw*x+cYaw*z):(x,z)=>meshHeight(state.road,x,z);
+ if(rig){rig.position.set(r?.x||0,0,r?.z||0);rig.rotation.y=r?.heading||0;rig.updateMatrixWorld(true);}
  bodyQuat.setFromEuler(new T.Euler(-f.pitch,0,f.roll,'YXZ'));
  frameMatrix.compose(V(0,FRAME_Y+f.heave,0),bodyQuat,V(1,1,1));
  if(body){body.position.set(0,FRAME_Y+f.heave,0);body.quaternion.copy(bodyQuat);body.updateMatrixWorld(true);}
+ if(truckShell){truckShell.group.visible=state.truck;truckShell.setDetail(state.camera==='close');}
  for(let i=0;i<f.corners.length;i++){
   const c=f.corners[i],w=wheels[i];if(!w)continue;
   const selected=c.axle===state.axle,hub=V(...c.hub),out=V(...c.outer),kin=V(...c.king);
@@ -306,9 +334,9 @@ function setupPose(){
   w.steerCollar.position.copy(steerGuide);w.steerCollar.quaternion.copy(w.steerBarrel.quaternion);
   w.eyeTop.position.copy(top);w.eyeBottom.position.copy(lower);w.joint.position.copy(out);w.sl.position.copy(tip);
   const gx=c.contact.contactX,gz=c.contact.contactZ,h=c.contact.height,d=.032;
-  const dx=(meshHeight(state.road,gx+d,gz)-meshHeight(state.road,gx-d,gz))/(2*d);
-  const dz=(meshHeight(state.road,gx,gz+d)-meshHeight(state.road,gx,gz-d))/(2*d);
-  w.shadow.position.set(gx,h+.009,gz-state.dist);w.shadow.quaternion.setFromUnitVectors(worldUp,V(-dx,1,-dz).normalize());
+  const dx=(surface(gx+d,gz)-surface(gx-d,gz))/(2*d);
+  const dz=(surface(gx,gz+d)-surface(gx,gz-d))/(2*d);
+  w.shadow.position.set(gx,h+.009,gz-f.roadOriginZ);w.shadow.quaternion.setFromUnitVectors(worldUp,V(-dx,1,-dz).normalize());
   const hardware=modules[w.i].valves[w.side>0?1:0];
   for(let k=0;k<w.flex.length;k++){
    const kind=k<2?'strut':'steer',cyl=c[kind],radius=k<2?.101:.052,axis=V(...cyl.axis);
@@ -330,7 +358,7 @@ function setupPose(){
    bearing:{a:innerSeat.toArray(),b:outerSeat.toArray(),radius:.112},
    hoses:w.flex.map(x=>({shown:x.m.visible,start:x.centers.a.toArray(),end:x.centers.b.toArray(),length:x.length,nominal:x.nominal}))};
  }
- if(terrain)terrain.position.z=-state.dist;
+ if(terrain)terrain.position.z=r?0:-state.dist;
  modules.forEach((m,i)=>{
   const selected=state.axle===i+1;
   m.base.material=selected?standard.axleHot:standard.side;
@@ -345,13 +373,13 @@ function setupPose(){
 function wheelClearance(){
  if(!renderer||contextLost||!wheels.length)return [];
  scene.updateMatrixWorld(true);
- const pos=V();
+ const pos=V(),bent=state.bend&&Path?Path.surface(state.road,TERRAIN,roadHeight):null;
  return wheels.map(({w,i,side})=>{
   const p=w.tire.geometry.attributes.position;let delta=Infinity;
   for(let k=0;k<p.count;k++){
    pos.fromBufferAttribute(p,k).applyMatrix4(w.tire.matrixWorld);
    if(pos.y>w.unit.position.y-.45)continue;
-   delta=Math.min(delta,pos.y-meshHeight(state.road,pos.x,state.dist+pos.z));
+   delta=Math.min(delta,pos.y-(bent?bent(pos.x,pos.z):meshHeight(state.road,pos.x,state.dist+pos.z)));
   }
   return {axle:i+1,side:side<0?'L':'R',minGap:delta};
  });
@@ -362,18 +390,20 @@ function camFit(){
  const sceneWidth=canvas.parentElement?.clientWidth||width;
  const DPR=Math.min(devicePixelRatio||1,sceneWidth<650?1.55:1.85);
  if(canvas.width!==Math.floor(width*DPR)||canvas.height!==Math.floor(height*DPR)){renderer.setPixelRatio(DPR);renderer.setSize(width,height,false);}
- const focus=state.camera==='close';
- const target=V(0,focus?.91:.91,focus?AXLES[state.axle-1]:0);
- const yaw=state.yaw,p=state.pitch;
+ const focus=state.camera==='close',vehicleHeading=rig?.rotation.y||0;
+ const targetLocal=V(0,focus?.94:1.87,focus?AXLES[state.axle-1]:0),target=targetLocal.clone();
+ if(rig)target.applyMatrix4(rig.matrixWorld);
+ const yaw=state.yaw+(focus?vehicleHeading:0),p=state.pitch;
  camera.position.copy(target).add(V(Math.cos(p)*Math.sin(yaw),Math.sin(p),Math.cos(p)*Math.cos(yaw)).multiplyScalar(23));
  camera.lookAt(target);camera.updateMatrixWorld(true);
  const right=V(1,0,0).applyQuaternion(camera.quaternion),up=V(0,1,0).applyQuaternion(camera.quaternion);
- const ax=2.0,az=focus?1.42:6.55;
+ const ax=2.07,az=focus?1.46:6.68,rangeY=focus?[-1.0,1.67]:[-2.04,2.44];
  let mx=0,my=0;
- for(const x of [-ax,ax])for(const z of [-az,az])for(const y of [-1.03,1.49]){
-  const v=V(x,y,z);mx=Math.max(mx,Math.abs(v.dot(right)));my=Math.max(my,Math.abs(v.dot(up)));
+ for(const x of [-ax,ax])for(const z of [-az,az])for(const y of rangeY){
+  const v=V(x,y,z);if(rig)v.applyQuaternion(rig.quaternion);
+  mx=Math.max(mx,Math.abs(v.dot(right)));my=Math.max(my,Math.abs(v.dot(up)));
  }
- const aspect=width/height,half=(Math.max(my,mx/aspect)*(focus?1.21:1.16)+.10)/state.zoom;
+ const aspect=width/height,half=(Math.max(my,mx/aspect)*(focus?1.18:1.105)+.12)/state.zoom;
  camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();
  return {width,height};
 }
@@ -381,7 +411,7 @@ function updatePins(box){
  if(!camera||!box)return;
  for(let i=0;i<pins.length;i++){
   const el=pins[i],visibleAxis=state.camera!=='close'||state.axle===i+1;
-  const v=V(-.03,.78,AXLES[i]).applyMatrix4(frameMatrix).project(camera);
+  const v=V(-.03,.78,AXLES[i]).applyMatrix4(frameMatrix);if(rig)v.applyMatrix4(rig.matrixWorld);v.project(camera);
   el.hidden=!visibleAxis||Math.abs(v.x)>.93||Math.abs(v.y)>.90;
   if(!el.hidden){el.style.left=((v.x+1)*50).toFixed(2)+'%';el.style.top=((1-v.y)*50).toFixed(2)+'%';el.classList.toggle('selected',state.axle===i+1);}
  }
@@ -396,6 +426,8 @@ function updateHUD(f){
   setText(node,mm(c.ground)+' / '+mm(c.comp));
  }
  setText('bodyPose','俯仰 '+deg(f.pitch)+' · 侧倾 '+deg(f.roll));
+ const label=state.steerTest?'检查':f.route?'协同':'直行';
+ setText('bendRead',label+' · 左 '+deg(c1.yaw)+' / 右 '+deg(c2.yaw));
  const slider=$('timeline');if(slider){slider.value=dist.toFixed(2);slider.setAttribute('aria-valuetext',(dist/RATE).toFixed(1)+' 秒，前进 '+dist.toFixed(1)+' 米');}
  for(const el of document.querySelectorAll('[data-axle]')){
   const i=2*(Number(el.dataset.axle)-1),a=f.corners[i],b=f.corners[i+1];
@@ -406,12 +438,13 @@ function staticUI(){
  for(const el of document.querySelectorAll('[data-road]'))el.setAttribute('aria-pressed',String(el.dataset.road===state.road));
  for(const el of document.querySelectorAll('[data-axle]'))el.setAttribute('aria-pressed',String(Number(el.dataset.axle)===state.axle));
  for(const [id,k] of [['cameraIso','iso'],['cameraTop','top'],['cameraClose','close']])if($(id))$(id).setAttribute('aria-pressed',String(state.camera===k));
- setText('roadNote',roads[state.road].note);
+ setText('roadNote',state.bend&&state.road==='speedbump'?'沿弯道铺设全宽隆起；各轮按自己的轮迹通过，不强制左右轮同时接触。':roads[state.road].note);
  const check=$('steerCheck'),toolsRow=$('steerTools'),angle=$('steerAngle');
  if(check)check.setAttribute('aria-pressed',String(state.steerTest));if(toolsRow)toolsRow.hidden=!state.steerTest;if(angle)angle.value=String(state.steerAngle);
  setText('steerRead',(state.steerAngle>0?'+':'')+state.steerAngle+'°');
  const st=$('sceneStatus');
- if(st){st.textContent=note||(state.steerTest?'轴模块转向检查':state.playing?'运动学演示 · 播放中':'运动学演示 · 已暂停');st.dataset.active=String(state.playing&&!note);}
+ const bendCheck=bendMode,truckCheck=showTruck;if(bendCheck)bendCheck.checked=state.bend;if(truckCheck)truckCheck.checked=state.truck;
+ if(st){st.textContent=note||(state.steerTest?'轴模块转向检查':(state.bend?'弯道协同':'运动学演示')+(state.playing?' · 播放中':' · 已暂停'));st.dataset.active=String(state.playing&&!note);}
  const p=$('playToggle');if(p){p.textContent=state.playing?'暂停':'播放';p.setAttribute('aria-pressed',String(state.playing));}
  dirty=true;
 }
@@ -455,6 +488,12 @@ on('cameraIso','click',()=>setCamera('iso'));on('cameraTop','click',()=>setCamer
 on('zoomIn','click',()=>{state.zoom=clamp(state.zoom*1.18,.6,2.2);dirty=true;});
 on('zoomOut','click',()=>{state.zoom=clamp(state.zoom/1.18,.6,2.2);dirty=true;});
 on('showPower','change',e=>{state.power=e.currentTarget.checked;dirty=true;});
+on('showTruck','change',e=>{state.truck=e.currentTarget.checked;if(truckShell)truckShell.group.visible=state.truck;dirty=true;});
+on('bendMode','change',e=>{
+ state.bend=!!Path&&e.currentTarget.checked;state.steerTest=false;state.steerAngle=0;
+ if(state.dist>=END-.001){state.dist=-1.5;state.playing=!reduced.matches;}
+ last=0;paintRoad();staticUI();
+});
 for(const e of document.querySelectorAll('[data-road]'))e.addEventListener('click',()=>pickRoad(e.dataset.road));
 for(const e of document.querySelectorAll('[data-axle]'))e.addEventListener('click',()=>pickAxle(Number(e.dataset.axle)));
 let pointer=null;
@@ -500,8 +539,8 @@ function animate(t){
  requestAnimationFrame(animate);
 }
 window.ChassisOverview=Object.freeze({wheelClearance,snapshot:()=>{
- const f=current||M.frame(state.road,state.dist);
- return {road:state.road,distance:state.dist,speed:state.speed,axle:state.axle,camera:state.camera,playing:state.playing,power:state.power,rendered,webgl:!contextLost,zoom:state.zoom,yaw:state.yaw,orbitPitch:state.pitch,steerTest:state.steerTest,steerAngle:state.steerAngle,status:'示意',
+ const f=current||M.frame(state.road,state.dist,{bend:state.bend});
+ return {road:state.road,distance:state.dist,speed:state.speed,axle:state.axle,camera:state.camera,playing:state.playing,power:state.power,bend:state.bend,truck:state.truck,truckRendered:truckShell?.group.visible||false,rendered,webgl:!contextLost,zoom:state.zoom,yaw:state.yaw,orbitPitch:state.pitch,steerTest:state.steerTest,steerAngle:state.steerAngle,status:'示意',
   drawCalls:renderer?.info.render.calls||0,triangles:renderer?.info.render.triangles||0,...f,corners:f.corners.map(c=>({...c})),components:{...hardware,byAxle:hardware.byAxle.map(a=>({...a,corners:[...a.corners]}))}};
 }});
 staticUI();requestAnimationFrame(animate);

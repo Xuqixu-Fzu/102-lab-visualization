@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="102实验室六轴整车底盘运动学展示。十二角单元、六台轴级电机泵，观察不同轮迹引起的各轴响应。">
   <title>六轴底盘总览 · 102 实验室</title>
-  <link rel="stylesheet" href="styles/chassis.css?v=chassis4">
+  <link rel="stylesheet" href="styles/chassis.css?v=chassis5">
 </head>
 <body class="ch-page">
   <header class="ch-site">
@@ -29,7 +29,11 @@
           <button type="button" data-road="leftdip" aria-pressed="false">左轮凹陷</button>
           <button type="button" data-road="mixed" aria-pressed="false">左右起伏</button>
         </div>
-        <label class="ch-power" for="showPower"><input type="checkbox" id="showPower" checked>显示轴级油路</label>
+        <div class="ch-vehicle-tools" aria-label="行驶方式与显示图层" role="group">
+          <label class="ch-power ch-bend" for="bendMode"><input type="checkbox" id="bendMode">协同过弯</label>
+          <label class="ch-power" for="showPower"><input type="checkbox" id="showPower" checked>轴级油路</label>
+          <label class="ch-power" for="showTruck"><input type="checkbox" id="showTruck" checked>透明车壳</label>
+        </div>
       </div>
       <figure class="ch-figure">
         <div class="ch-stage">
@@ -75,7 +79,7 @@
             <input type="range" id="steerAngle" min="-16" max="16" step="1" value="0" aria-describedby="steerScope">
             <output id="steerRead" for="steerAngle">0°</output>
           </div>
-          <p id="steerScope">只看选中轴的连杆与轮转角，暂停直线路况动画；非整车转向策略。</p>
+          <p id="steerScope">只看选中轴的连杆与轮转角，暂停路线回放；不代表整车转向策略。</p>
         </div>
       </div>
       <dl class="ch-readings" aria-label="角单元相对读数">
@@ -83,12 +87,16 @@
         <div><dt>左轮迹 / 相对行程</dt><dd id="axleLeft">—</dd></div>
         <div><dt>右轮迹 / 相对行程</dt><dd id="axleRight">—</dd></div>
         <div><dt>车架姿态</dt><dd id="bodyPose">—</dd></div>
+        <div class="ch-bend-read"><dt>选中轴转角</dt><dd id="bendRead">直行 · 左右轮 0.0°</dd></div>
       </dl>
     </section>
-    <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。摆臂与缸筒保持定长，近景剖面只示意运动关系。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
+    <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。协同转向为运动学示意，透明车壳为通用重型车辆轮廓。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
   </main>
   <script defer src="vendor/three.min.js?v=chassis1"></script>
-  <script defer src="app/chassis-motion.js?v=chassis4"></script>
-  <script defer src="app/chassis.js?v=chassis4"></script>
+  <script defer src="app/chassis-path.js?v=chassis5"></script>
+  <script defer src="app/chassis-motion.js?v=chassis5"></script>
+  <script defer src="app/chassis-finish.js?v=chassis5"></script>
+  <script defer src="app/chassis-shell.js?v=chassis5"></script>
+  <script defer src="app/chassis.js?v=chassis5"></script>
 </body>
 </html>
