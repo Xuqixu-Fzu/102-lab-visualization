@@ -7,7 +7,7 @@
   <meta name="description" content="102实验室六轴整车底盘运动学展示。十二角单元、六台轴级电机泵，观察不同轮迹引起的各轴响应。">
   <title>六轴底盘总览 · 102 实验室</title>
   <link rel="stylesheet" href="styles/chassis.css?v=chassis7">
-<link rel="stylesheet" href="styles/light-gradient.css?v=feb9ca5f3a21"></head>
+<link rel="stylesheet" href="styles/light-gradient.css?v=96c23f142075"></head>
 <body class="ch-page">
   <header class="ch-site">
     <a class="ch-id" href="index.html" aria-label="返回102实验室首页"><b>102</b><span>电液实验室</span></a>
@@ -31,8 +31,10 @@
         </div>
         <div class="ch-vehicle-tools" aria-label="行驶方式与显示图层" role="group">
           <label class="ch-power ch-bend" for="bendMode"><input type="checkbox" id="bendMode">协同过弯</label>
+          <label class="ch-grade" for="gradeMode">山路坡向<select id="gradeMode" disabled><option value="up">上坡</option><option value="down">下坡</option><option value="flat">平坡</option></select></label>
           <label class="ch-power" for="showPower"><input type="checkbox" id="showPower" checked>轴级油路</label>
           <label class="ch-power" for="showTruck"><input type="checkbox" id="showTruck" checked>透明车壳</label>
+          <label class="ch-power" for="showCargo"><input type="checkbox" id="showCargo" checked>叶片货载</label>
         </div>
       </div>
       <figure class="ch-figure">
@@ -46,7 +48,7 @@
           <div class="ch-scenehead">
             <p id="sceneStatus" class="ch-status">加载三维场景</p>
             <div class="ch-cameras" role="group" aria-label="视角">
-              <button type="button" id="cameraIso" aria-pressed="true">斜视</button><button type="button" id="cameraTop" aria-pressed="false">俯视</button><button type="button" id="cameraClose" aria-pressed="false">轴特写</button>
+              <button type="button" id="cameraIso" aria-pressed="true">斜视</button><button type="button" id="cameraTop" aria-pressed="false">俯视</button><button type="button" id="cameraClose" aria-pressed="false">轴特写</button><button type="button" id="cameraTravel" aria-pressed="false">路景</button>
             </div>
           </div>
           <div id="roadRelief" class="ch-relief" role="img" aria-label="路面高程参考剖面，暖色为凸起，青色为凹陷，虚线为平路">
@@ -57,7 +59,7 @@
             <button type="button" id="zoomOut" aria-label="缩小">−</button><button type="button" id="zoomIn" aria-label="放大">+</button>
           </div>
         </div>
-        <figcaption class="ch-scenefoot"><span>运动学演示 · 每轴一泵，分别供能左右角单元</span><a class="ch-jump-readings" href="#modelReadout">查看轴模块读数 ↓</a></figcaption>
+        <figcaption class="ch-scenefoot"><span class="ch-route-caption"><b id="environmentName">戈壁 · 直行</b><span class="route-numbers"><span>坡度 <b id="gradeValue">0.0%</b></span><span>高程 <b id="elevationValue">0.00 m</b></span></span></span><a class="ch-jump-readings" href="#modelReadout">查看轴模块读数 ↓</a></figcaption>
       </figure>
       <div class="ch-transport">
         <div class="ch-playarea">
@@ -73,7 +75,7 @@
       <div class="ch-axis-nav">
         <div class="ch-axishead"><h2 id="ch-inspect-title">轴模块</h2><span>选一轴，对照左右角单元</span></div>
         <div class="ch-axles" role="group" aria-label="选择轴模块"><button type="button" data-axle="1" aria-label="查看第 1 轴" aria-pressed="true"><span>A1</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="2" aria-label="查看第 2 轴" aria-pressed="false"><span>A2</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="3" aria-label="查看第 3 轴" aria-pressed="false"><span>A3</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="4" aria-label="查看第 4 轴" aria-pressed="false"><span>A4</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="5" aria-label="查看第 5 轴" aria-pressed="false"><span>A5</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button><button type="button" data-axle="6" aria-label="查看第 6 轴" aria-pressed="false"><span>A6</span><span class="ch-axis-tracks" aria-hidden="true"><i></i><i></i></span></button></div>
-        <p class="ch-track-key">轴位细条：左 / 右轮迹高程</p>
+        <p class="ch-track-key">轴位细条：左 / 右轮迹起伏</p>
         <div class="ch-axle-task">
           <p id="roadNote" class="ch-road-note">横向隆起 · 同轴两轮同步，六轴依次通过。</p>
           <button type="button" id="steerCheck" class="ch-steer-check" aria-pressed="false" aria-controls="steerTools">转向铰链检查</button>
@@ -100,7 +102,7 @@
             <tbody>
               <tr class="ch-pair-ground">
                 <td id="groundL" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">mm</span><span class="ch-bar" aria-hidden="true"><i></i></span></td>
-                <th scope="row">轮迹高程</th>
+                <th scope="row">轮迹起伏</th>
                 <td id="groundR" class="ch-gauge"><span class="ch-num">—</span><span class="ch-unit">mm</span><span class="ch-bar" aria-hidden="true"><i></i></span></td>
               </tr>
               <tr class="ch-pair-stroke">
@@ -123,17 +125,19 @@
             </dl>
           </section>
         </div>
-        <p class="ch-readout-note">高程相对平路 · 行程正为压缩、负为伸长 · 转角正为向右</p>
+        <p class="ch-readout-note">起伏相对于道路基准坡面 · 行程正为压缩、负为伸长 · 转角正为向右</p>
         <div hidden><span id="axleLeft">—</span><span id="axleRight">—</span><span id="bodyPose">—</span><span id="bendRead">—</span></div>
       </div>
     </section>
-    <footer class="ch-foot"><b>运动学演示</b><span>轮迹高程、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。协同转向为运动学示意，暖、冷色等高线分别标出凸起和凹陷，不改变路面高度。透明外壳由驾驶室和同车架货厢组成。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
+    <footer class="ch-foot"><b>运动学演示</b><span>轮迹起伏、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。协同转向为运动学示意，暖、冷色等高线分别标出凸起和凹陷，不改变路面高度。透明车壳内按车厢比例展示风电叶片与鞍座；货载可独立显隐，轴特写自动弱化货载。山路高程和坡度为场景设定，轮迹起伏以所在坡面为零。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
   </main>
   <script defer src="vendor/three.min.js?v=chassis1"></script>
   <script defer src="app/chassis-path.js?v=chassis5"></script>
-  <script defer src="app/chassis-motion.js?v=chassis5"></script>
+  <script defer src="app/chassis-motion.js?v=198eb8b74fc5"></script>
   <script defer src="app/chassis-finish.js?v=chassis5"></script>
   <script defer src="app/chassis-shell.js?v=chassis6"></script>
-  <script defer src="app/chassis.js?v=chassis7"></script>
+  <script defer src="app/chassis-landscape.js?v=77b5f01fb3c6"></script>
+  <script defer src="app/chassis-cargo.js?v=df663743f2ce"></script>
+  <script defer src="app/chassis.js?v=b5eafcd47e6a"></script>
 </body>
 </html>

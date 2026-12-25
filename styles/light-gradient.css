@@ -3,17 +3,17 @@
    Pressure, pump, road sign and physical 3D materials stay under their existing controls. */
 :root{
   color-scheme:light;
-  --base:#e9f1f5;--panel:#f6f9fb;--surface:#e9f2f5;--edge:#ccdde5;
-  --ink:#233e50;--muted:#4e6b7d;--accent:#177b7d;--dim:#557182;
-  --ui-page:linear-gradient(145deg,#f0f6fa 0%,#e8f1f5 52%,#e3efee 100%);
-  --ui-head:linear-gradient(110deg,#f8fcff 0%,#e6eff7 50%,#dcefeb 100%);
-  --ui-panel:linear-gradient(155deg,#fcfdff 0%,#edf4f7 100%);
-  --ui-control:linear-gradient(180deg,#fff,#f2f7fa);
-  --ui-selected:linear-gradient(115deg,#d8eeed,#e1ecfa);
-  --ui-action:linear-gradient(125deg,#176a76,#21807e);
-  --ui-stage:radial-gradient(ellipse at 51% 37%,#f4f8fb 0%,#e1ecf2 43%,#c8d9e1 100%);
-  --ui-float:linear-gradient(140deg,rgba(255,255,255,.97),rgba(233,242,247,.96));
-  --ui-ink:#233e50;--ui-soft:#476779;--ui-outline:#c8d9e3;--ui-focus:#176f7b;
+  --base:#dbe7ec;--panel:#edf3f6;--surface:#dce9ee;--edge:#b8cdd6;
+  --ink:#203a4c;--muted:#3f5c6e;--accent:#176f77;--dim:#405d6e;
+  --ui-page:linear-gradient(145deg,#e3edf3 0%,#d7e6ed 52%,#d0e2df 100%);
+  --ui-head:linear-gradient(110deg,#dceaf2 0%,#bfd5e2 50%,#b5d6d1 100%);
+  --ui-panel:linear-gradient(155deg,#f4f8fa 0%,#e2edf1 100%);
+  --ui-control:linear-gradient(180deg,#fdfefe,#e8f0f4);
+  --ui-selected:linear-gradient(115deg,#bfdedc,#cfdff0);
+  --ui-action:linear-gradient(125deg,#155c70,#1e7775);
+  --ui-stage:radial-gradient(ellipse at 51% 37%,#ecf4f7 0%,#d4e3ea 43%,#b5cbd5 100%);
+  --ui-float:linear-gradient(140deg,rgba(250,253,254,.97),rgba(220,234,240,.96));
+  --ui-ink:#203a4c;--ui-soft:#3f5c6e;--ui-outline:#b7ccd7;--ui-focus:#176f7b;
   --ui-shadow:0 4px 18px rgba(33,68,89,.10);
 }
 html,body{background:var(--ui-page);color:var(--ink)}
@@ -184,11 +184,11 @@ dialog p{color:#3c6074}
 .supplyTags .return{color:#4b697a}
 @media(min-width:651px){.supplyRead b{font-size:15px}}
 
-/* Chassis: only panel and label presentation; the opaque 3D background is preserved. */
+/* Chassis instrumentation panels; environment is rendered independently in 3D. */
 .ch-page{
   color-scheme:light;
   --ch-ink:#23435a;--ch-dim:#496d80;--ch-muted:#597786;
-  --ch-seam:#cbdde6;--ch-deck:#f3f8fa;--ch-base:#eaf2f6;
+  --ch-seam:#bdd2dc;--ch-deck:#edf4f7;--ch-base:#dce8ee;
   --ch-active:#196f7a;--ch-warm:#966023;
   background:var(--ui-page);color:var(--ch-ink);
 }
@@ -249,7 +249,7 @@ dialog p{color:#3c6074}
 .ch-relief-zero{stroke:#819dab}
 #reliefRise{stroke:#aa743b}#reliefDip{stroke:#3f91a4}
 .ch-readout{background:var(--ui-panel);border-color:#c1d8e2;box-shadow:0 2px 8px #28516610}
-.ch-readout-head{background:linear-gradient(120deg,#e3eff5,#e0f0ee);border-bottom-color:#c3dbe2}
+.ch-readout-head{background:linear-gradient(120deg,#d6e6ee,#d0e7e3);border-bottom-color:#c3dbe2}
 .ch-readout-head>div:first-child span,.ch-readout-mode span{color:#4a7184}
 .ch-readout-head b{color:#885820}
 #axleMode{color:#1d6570}
@@ -274,3 +274,28 @@ dialog p{color:#3c6074}
 .ch-axis-tracks i[data-sign="negative"]{background:#318b9e}
 .ch-page .ch-jump-readings{color:#276e7a}
 @media(max-width:540px){.ch-attitude{border-left:0;border-top-color:#c7dce5}.ch-attitude dl>div+div{border-left-color:#cbdfe8}}
+
+/* Road environment and cargo are separate from the original roughness profile. */
+.ch-vehicle-tools{flex-wrap:wrap;gap:5px 12px}
+.ch-grade{display:inline-flex;align-items:center;gap:5px;color:#315a6e;font-size:12px;white-space:nowrap}
+.ch-grade select{min-height:33px;border:1px solid #9ebbc7;border-radius:4px;background:var(--ui-control);color:#254e62;padding:4px 6px;font-size:12px}
+.ch-grade:has(select:disabled){opacity:.58}
+.ch-vehicle-tools .ch-bend{padding-right:10px}
+.ch-route-caption{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;min-width:0;line-height:1.4;color:#385c71}
+.ch-route-caption #environmentName{color:#245a68;font-weight:700}
+.ch-route-caption .route-numbers{white-space:nowrap;color:#3e6375;font:500 12px/1.4 system-ui,sans-serif}
+.ch-route-caption .route-numbers b{color:#234c62;font-family:ui-monospace,Consolas,monospace}
+.ch-route-caption .route-numbers span+span{margin-left:9px}
+@media(max-width:1020px){.ch-controlrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}.ch-vehicle-tools{border-top:1px solid var(--ch-seam)}}
+@media(max-width:640px){
+ .ch-vehicle-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+ .ch-vehicle-tools .ch-grade{grid-column:2/4;justify-content:center;gap:9px}
+ .ch-vehicle-tools .ch-grade select{min-height:35px;min-width:82px}
+ .ch-vehicle-tools .ch-power{justify-content:center;min-height:36px}
+ .ch-route-caption{gap:1px 7px}
+ .ch-route-caption .route-numbers{font-size:11px}
+ .ch-route-caption .route-numbers span+span{margin-left:4px}
+ .ch-scenefoot{align-items:center}
+}
+
+@media(max-width:350px){.ch-cameras button{padding-inline:4px;font-size:11px}.ch-scenehead{gap:4px}}
