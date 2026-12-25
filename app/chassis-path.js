@@ -1,24 +1,35 @@
 (() => {
 'use strict';
 // Display-only six-axle steering path. Coordinates are metres, +X right, +Z forward.
-const START=-8.5, ENTRY=-4, ARC=2, EXIT=17, END=23, K=.042;
+const START=-8.5,RATE=2.15,DURATION=60,END=START+RATE*DURATION;
+const run=Object.freeze({start:START,end:END,rate:RATE,duration:DURATION});
 const STEP=.025, N=Math.round((END-START)/STEP);
 const AXLES=[5.25,3.15,1.05,-1.05,-3.15,-5.25], TRACK=1.5;
-const lengthIn=ARC-ENTRY, lengthOut=END-EXIT;
-const enterAngle=K*lengthIn/2, exitAngle=enterAngle+K*(EXIT-ARC), endAngle=exitAngle+K*lengthOut/2;
-function curvature(s){
- if(s<=ENTRY||s>=END)return 0;
- if(s<ARC)return .5*K*(1-Math.cos(Math.PI*(s-ENTRY)/lengthIn));
- if(s<=EXIT)return K;
- return .5*K*(1+Math.cos(Math.PI*(s-EXIT)/lengthOut));
+// Three connected, asymptotically tangent bends. The first is the original
+// road; the subsequent counter-turns keep the route advancing down-valley.
+const bends=Object.freeze([
+ {entry:-4,arc:2,exit:17,end:23,k:.042},
+ {entry:33,arc:39,exit:60,end:66,k:-.031},
+ {entry:79,arc:85,exit:106,end:112,k:.031}
+].map(b=>Object.freeze({...b,lenIn:b.arc-b.entry,lenOut:b.end-b.exit})));
+const ENTRY=bends[0].entry;
+function bendCurvature(s,b){
+ if(s<=b.entry||s>=b.end)return 0;
+ if(s<b.arc)return .5*b.k*(1-Math.cos(Math.PI*(s-b.entry)/b.lenIn));
+ if(s<=b.exit)return b.k;
+ return .5*b.k*(1+Math.cos(Math.PI*(s-b.exit)/b.lenOut));
 }
-function heading(s){
- if(s<=ENTRY)return 0;
- if(s<ARC){const d=s-ENTRY;return .5*K*(d-lengthIn/Math.PI*Math.sin(Math.PI*d/lengthIn));}
- if(s<=EXIT)return enterAngle+K*(s-ARC);
- if(s<END){const d=s-EXIT;return exitAngle+.5*K*(d+lengthOut/Math.PI*Math.sin(Math.PI*d/lengthOut));}
- return endAngle;
+function bendHeading(s,b){
+ if(s<=b.entry)return 0;
+ const enter=b.k*b.lenIn/2,exit=enter+b.k*(b.exit-b.arc);
+ if(s<b.arc){const d=s-b.entry;return .5*b.k*(d-b.lenIn/Math.PI*Math.sin(Math.PI*d/b.lenIn))}
+ if(s<=b.exit)return enter+b.k*(s-b.arc);
+ if(s<b.end){const d=s-b.exit;return exit+.5*b.k*(d+b.lenOut/Math.PI*Math.sin(Math.PI*d/b.lenOut))}
+ return exit+b.k*b.lenOut/2;
 }
+function curvature(s){let k=0;for(const b of bends)k+=bendCurvature(s,b);return k}
+function heading(s){let h=0;for(const b of bends)h+=bendHeading(s,b);return h}
+const endAngle=heading(END);
 const xs=new Float64Array(N+1), zs=new Float64Array(N+1);
 zs[0]=START;
 for(let i=1;i<=N;i++){
@@ -123,5 +134,5 @@ function surface(road,terrain,roadHeight){
  if(!roads.has(road))roads.set(road,makeSurface(road,terrain,roadHeight));
  return roads.get(road);
 }
-window.ChassisPath=Object.freeze({pose,point,localToWorld,roll,surface});
+window.ChassisPath=Object.freeze({run,bends,pose,point,localToWorld,roll,surface});
 })();

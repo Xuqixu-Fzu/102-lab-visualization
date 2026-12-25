@@ -37,8 +37,9 @@ function create(T,{mountain,place,grade,gradeHeight,terrain,shoulder}){
   // Cut into a rocky bank at the inside of the turn, with a low valley
   // outside. Keep the first four metres of shoulder free of high terrain.
   const cut=5.4*smooth(2.4,13.8,d)*(.84+.22*noise(s*.088,1.7));
-  const near=left?cut:-2.3*smooth(.9,12,d);
-  const mountainRise=(left?3.0:4.8)*far+far2*(7+8.0*fbm(u*.05,s*.042));
+  const valley=gradeHeight(s)*.64*smooth(3.5,26,d);
+  const near=left?cut:-4.9*smooth(.9,13,d)-valley;
+  const mountainRise=(left?3.6:3.6)*far+far2*(9+8.0*fbm(u*.05,s*.042));
   const striated=noise(u*.14+s*.067,s*.17);
   const ridges=(.30+1.65*far)*n+(.12+.5*far)*m+smooth(2.7,9.5,d)*.6*striated;
   return gradeHeight(s)+blend*(near+mountainRise+ridges);
@@ -82,7 +83,7 @@ function create(T,{mountain,place,grade,gradeHeight,terrain,shoulder}){
  }
  // Broad world-space background (nearest centreline projection). The outer
  // offset strip is limited to 19 m to stay inside the minimum turn radius.
- const centre=[];for(let s=-100;s<=140;s+=2){const a=place(0,s);centre.push([a[0],a[1],s]);}
+ const centre=[];for(let s=sMin-74;s<=sMax+74;s+=2){const a=place(0,s);centre.push([a[0],a[1],s]);}
  function project(x,z){
   let best=Infinity,out=[0,0];
   for(let i=1;i<centre.length;i++){
@@ -92,9 +93,13 @@ function create(T,{mountain,place,grade,gradeHeight,terrain,shoulder}){
   }
   return out;
  }
- const p=[],c=[],t=[],ix=[],w=83,h=89,dx=2.6;
+ const p=[],c=[],t=[],ix=[],dx=3.1;
+ const routeBounds=centre.filter(v=>v[2]>=sMin-15&&v[2]<=sMax+15);
+ const minX=Math.min(...routeBounds.map(v=>v[0]))-85,maxX=Math.max(...routeBounds.map(v=>v[0]))+85;
+ const minZ=Math.min(...routeBounds.map(v=>v[1]))-85,maxZ=Math.max(...routeBounds.map(v=>v[1]))+85;
+ const w=Math.ceil((maxX-minX)/dx)+1,h=Math.ceil((maxZ-minZ)/dx)+1;
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  const x=-96+i*dx,z=-104+j*dx,[u,s]=project(x,z),d=Math.abs(u);
+  const x=minX+i*dx,z=minZ+j*dx,[u,s]=project(x,z),d=Math.abs(u);
   let y=ground(u,s)-.095;
   // Completely below the road / contact envelope. It meets the hillside
   // outside the detailed roadside strip and cannot cover a dip in the road.
@@ -107,7 +112,7 @@ function create(T,{mountain,place,grade,gradeHeight,terrain,shoulder}){
  mesh(p,c,t,ix,'Distant connected terrain');
  const tmp=new T.Object3D(),stoneGeo=new T.IcosahedronGeometry(1,1),stoneMat=new T.MeshStandardMaterial({color:0xb2a79b,roughness:.96,metalness:0,envMapIntensity:.17});
  const sp=stoneGeo.attributes.position;for(let k=0;k<sp.count;k++){const x=sp.getX(k),y=sp.getY(k),z=sp.getZ(k),v=.87+.23*noise(x*7.5+y*4.5,z*8.0-y*5.2);sp.setXYZ(k,x*v,y*v,z*v)}sp.needsUpdate=true;stoneGeo.computeVertexNormals();
- const rocks=mountain?610:780,stones=new T.InstancedMesh(stoneGeo,stoneMat,rocks);stones.name='Weathered gravel and scattered rock fragments';
+ const rocks=mountain?1050:1280,stones=new T.InstancedMesh(stoneGeo,stoneMat,rocks);stones.name='Weathered gravel and scattered rock fragments';
  const stoneTone=new T.Color();
  for(let i=0;i<rocks;i++){
   const s=sMin+(sMax-sMin)*seed(),side=seed()<.5?-1:1,d=.41+Math.pow(seed(),1.8)*12.7,u=side*(5.5+d),xy=place(u,s);
@@ -125,7 +130,7 @@ function create(T,{mountain,place,grade,gradeHeight,terrain,shoulder}){
  }
  const tg=new T.BufferGeometry();tg.setAttribute('position',new T.Float32BufferAttribute(tuftPos,3));tg.setAttribute('color',new T.Float32BufferAttribute(tuftCol,3));tg.setIndex(tuftId);tg.computeVertexNormals();
  const tm=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide,envMapIntensity:.1});
- const count=mountain?225:95,tufts=new T.InstancedMesh(tg,tm,count);tufts.name='Sparse roadside grass and scrub';
+ const count=mountain?330:172,tufts=new T.InstancedMesh(tg,tm,count);tufts.name='Sparse roadside grass and scrub';
  for(let i=0;i<count;i++){
   const s=sMin+(sMax-sMin)*seed(),side=seed()<.5?-1:1,u=side*(6.6+Math.pow(seed(),1.4)*12.2),xy=place(u,s),scale=.55+1.2*seed();
   tmp.position.set(xy[0],ground(u,s)-.02,xy[1]);tmp.rotation.set(0,seed()*6.283,0);tmp.scale.set(scale,scale,scale);tmp.updateMatrix();tufts.setMatrixAt(i,tmp.matrix)

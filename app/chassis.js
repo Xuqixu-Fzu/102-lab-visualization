@@ -3,21 +3,21 @@
 const $=id=>document.getElementById(id), T=window.THREE, M=window.ChassisMotion, Path=window.ChassisPath;
 const canvas=$('chassisCanvas');
 if(!canvas||!M||!T){if($('sceneStatus'))$('sceneStatus').textContent='三维资源未加载';return;}
-const {AXLES,TRACK,R,START,END,RATE,FRAME_Y,TIRE_PROFILE,TIRE_SEGMENTS,roads,clamp,roadHeight,meshHeight}=M;
+const {AXLES,TRACK,R,START,END,RATE,DURATION,FRAME_Y,TIRE_PROFILE,TIRE_SEGMENTS,roads,clamp,roadHeight,meshHeight}=M;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const params=new URLSearchParams(location.search);
 const firstRoad=Object.hasOwn(roads,params.get('road'))?params.get('road'):'speedbump';
 const firstAxle=clamp(Number(params.get('axle'))||1,1,6)|0;
 const rawPosition=params.get('at'),firstPosition=rawPosition!==null&&rawPosition.trim()!==''?Number(rawPosition):NaN;
 const pinned=Number.isFinite(firstPosition);
-const state={road:firstRoad,dist:pinned?START+clamp(firstPosition,0,END-START):-1.5,speed:1,axle:firstAxle,camera:'iso',power:true,bend:!!Path&&params.get('bend')==='1',grade:['up','down','flat'].includes(params.get('grade'))?params.get('grade'):'up',truck:params.get('truck')!=='0',cargo:params.get('cargo')!=='0',playing:!pinned&&!reduced.matches,zoom:1,yaw:firstRoad==='leftdip'?-1.01:1.01,pitch:params.get('bend')==='1'?.39:.49};
+const state={road:firstRoad,dist:pinned?START+clamp(firstPosition,0,END-START):START,speed:1,axle:firstAxle,camera:'iso',power:true,bend:!!Path&&params.get('bend')==='1',grade:['up','down','flat'].includes(params.get('grade'))?params.get('grade'):'up',truck:params.get('truck')!=='0',cargo:params.get('cargo')!=='0',playing:!pinned&&!reduced.matches,zoom:1,yaw:params.get('bend')==='1'?1.08:firstRoad==='leftdip'?-1.01:1.01,pitch:params.get('bend')==='1'?.36:.49};
 let renderer=null,note='',scene=null,camera=null,terrain=null,rig=null,body=null,finish=null,truckShell=null,cargo=null,modules=[],wheels=[],pins=[],scratch=null,dirty=true,visible=true,readoutVisible=false,last=0,rendered=0,contextLost=false;
 const PI=Math.PI, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const frameMatrix=new T.Matrix4(), bodyQuat=new T.Quaternion();
 const hardware={axles:6,corners:12,pumps:6,powerLinks:12,byAxle:AXLES.map((_,i)=>({axle:i+1,pump:'M'+(i+1),corners:['L'+(i+1),'R'+(i+1)]}))};
 let current=null,hudTime=-1,shadowGeo=null,shadowMat=null,landscape=null,bodyShadow=null;
 state.steerTest=false;state.steerAngle=0;
-const cameraPoses={iso:[1.01,.49],top:[1.12,1.53],close:[.88,.54],travel:[.78,.24]};
+const cameraPoses={iso:[1.01,.49],top:[1.12,1.53],close:[.88,.54],travel:[1.28,.22]};
 const worldUp=V(0,1,0);
 const setText=(id,s)=>{const el=$(id);if(el&&el.textContent!==s)el.textContent=s;};
 const mat=(color,roughness=.70,metalness=.18)=>new T.MeshStandardMaterial({color,roughness,metalness});
@@ -303,7 +303,7 @@ function paintRoad(){
   ribbon(-3.12,-3.035,a.z0-25,a.z1+28,0xd9ddd4,.84);ribbon(3.035,3.12,a.z0-25,a.z1+28,0xd9ddd4,.84);
   for(let z=a.z0-24;z<a.z1+27;z+=3.8)ribbon(-.046,.046,z,z+1.65,0xe4d9b0,.82);
   // Low roadside guardrail on the valley side, grounded on the same surface.
-  const a0=-12,a1=41,step=2.25,n=Math.ceil((a1-a0)/step),x=4.22;
+  const a0=a.z0+3,a1=a.z1-5,step=2.25,n=Math.ceil((a1-a0)/step),x=4.22;
   const railMat=new T.MeshStandardMaterial({color:0x9ca9a9,metalness:.18,roughness:.74});
   const post=new T.InstancedMesh(new T.BoxGeometry(.092,.72,.095),railMat,n+1);
   const rail=new T.InstancedMesh(new T.BoxGeometry(.084,.15,1),railMat,n);
@@ -454,14 +454,15 @@ function camFit(f){
  const focusZ=focus?AXLES[state.axle-1]:0,gradeOffset=f.gradeMode==='flat'?0:f.heave+Math.sin(f.pitch)*focusZ;
  const targetLocal=V(0,(focus?.94:1.87)+gradeOffset,focusZ),target=targetLocal.clone();
  if(rig)target.applyMatrix4(rig.matrixWorld);
- const yaw=state.yaw+(focus||travel?vehicleHeading:0),p=state.pitch;
- camera.position.copy(target).add(V(Math.cos(p)*Math.sin(yaw),Math.sin(p),Math.cos(p)*Math.cos(yaw)).multiplyScalar(travel?29:23));
- if(travel&&landscape){
+ const scenic=travel||(state.camera==='iso'&&f.gradeMode!=='flat');
+ const yaw=state.yaw+(focus||scenic?vehicleHeading:0),p=state.pitch;
+ camera.position.copy(target).add(V(Math.cos(p)*Math.sin(yaw),Math.sin(p),Math.cos(p)*Math.cos(yaw)).multiplyScalar(travel?31:23));
+ if(scenic&&landscape){
   // Keep the low scenic camera on the visible side of the roadside ridge.
   // This is only a viewing constraint; it never changes the vehicle pose.
   const e=camera.position,origin=state.bend?0:state.dist,dx=e.x-target.x,dz=e.z-target.z;
   let safe=e.y;
-  for(let i=3;i<=40;i++){const t=i/40,h=landscape.heightAt(target.x+dx*t,target.z+dz*t+origin);safe=Math.max(safe,target.y+(h+1.2+.75*(1-t)-target.y)/t)}
+  for(let i=3;i<=40;i++){const t=i/40,h=landscape.heightAt(target.x+dx*t,target.z+dz*t+origin);safe=Math.max(safe,target.y+(h+1.05+.65*(1-t)-target.y)/t)}
   e.y=safe;
  }
  camera.lookAt(target);camera.updateMatrixWorld(true);
@@ -472,7 +473,7 @@ function camFit(f){
   const v=V(x,y,z);if(f.gradeMode!=='flat'&&!focus)v.applyQuaternion(bodyQuat);if(rig)v.applyQuaternion(rig.quaternion);
   mx=Math.max(mx,Math.abs(v.dot(right)));my=Math.max(my,Math.abs(v.dot(up)));
  }
- const aspect=width/height,half=(Math.max(my,mx/aspect)*(focus?1.18:travel?1.37:state.camera==='top'?1.20:1.23)+.12)/state.zoom;
+ const aspect=width/height,half=(Math.max(my,mx/aspect)*(focus?1.18:travel?1.40:state.camera==='top'?1.20:1.23)+.12)/state.zoom;
  camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();
  return {width,height};
 }
@@ -503,6 +504,7 @@ function gauge(id,value,unit,scale){
 function updateHUD(f){
  const active=state.axle-1,c1=f.corners[active*2],c2=f.corners[active*2+1],dist=state.dist-START;
  setText('positionDisplay',dist.toFixed(1)+' m');setText('timeDisplay',(dist/RATE).toFixed(1)+' s');
+ const cursor=$('gradeCursor');if(cursor){const x=4+140*clamp(dist/(END-START),0,1);cursor.setAttribute('x1',x.toFixed(2));cursor.setAttribute('x2',x.toFixed(2));}
  setText('selectedAxle','A'+state.axle+' · M'+state.axle);
  for(const [node,c] of [['axleLeft',c1],['axleRight',c2]]){
   setText(node,mm(c.relief)+' / '+mm(c.comp));
@@ -541,20 +543,25 @@ let reliefKey='';
 function drawRelief(){
  const panel=$('roadRelief'),positive=$('reliefRise'),negative=$('reliefDip');
  if(!panel||!positive||!negative)return;
- const key=state.road+'|'+state.bend;
+ const key=state.road+'|'+state.bend+'|'+state.grade;
  if(key===reliefKey)return;
  reliefKey=key;
  const bent=state.bend&&Path?Path.surface(state.road,TERRAIN,roadHeight):null;
  const h=(x,z)=>bent?bent(...Path.point(x,z)):meshHeight(state.road,x,z);
  const up=[],down=[];
  for(let i=0;i<=140;i++){
-  const x=4+i, z=i/10, l=h(-TRACK,z), r=h(TRACK,z);
+  const x=4+i,z=START+(END-START)*i/140,l=h(-TRACK,z),r=h(TRACK,z);
   up.push(x+' '+(20-56*Math.max(0,l,r)).toFixed(2));
   down.push(x+' '+(20-56*Math.min(0,l,r)).toFixed(2));
  }
  const path=changes=>'M4 20 L'+changes.join(' L')+' L144 20 Z';
  positive.setAttribute('d',path(up));negative.setAttribute('d',path(down));
  panel.dataset.reliefRoad=state.road;
+ const card=$('gradeProfile'),profile=$('gradeProfileLine'),datum=$('gradeExtent');
+ if(card&&profile){const mode=gradeMode();card.hidden=mode==='flat';
+  const pts=[];for(let i=0;i<=140;i++){const z=START+(END-START)*i/140,y=M.gradeHeight(z,mode);pts.push((4+i)+' '+(34-28*y/M.GRADE.rise).toFixed(2))}
+  profile.setAttribute('d','M'+pts.join(' L'));if(datum)datum.textContent='0 – '+M.GRADE.rise.toFixed(1)+' m';
+ }
 }
 function staticUI(){
  drawRelief();
@@ -579,9 +586,10 @@ function play(bool){
  if(bool){state.steerTest=false;state.steerAngle=0;}
  state.playing=bool;last=0;staticUI();
 }
-function setCamera(k){state.camera=k;[state.yaw,state.pitch]=cameraPoses[k];if(k==='iso'&&state.bend)state.pitch=.39;if(state.road==='leftdip'&&k!=='travel')state.yaw*=-1;state.zoom=1;staticUI();}
+function setCamera(k){state.camera=k;[state.yaw,state.pitch]=cameraPoses[k];if(k==='iso'&&state.bend){state.pitch=.36;state.yaw=1.08}
+ else if(state.road==='leftdip'&&k!=='travel')state.yaw*=-1;state.zoom=1;staticUI();}
 function pickAxle(n){state.axle=clamp(n,1,6);staticUI();}
-function pickRoad(k){if(!Object.hasOwn(roads,k))return;state.road=k;state.dist=-1.5;last=0;if(state.camera==='iso'&&Math.abs(Math.abs(state.yaw)-1.01)<.14)state.yaw=k==='leftdip'?-1.01:1.01;paintRoad();staticUI();}
+function pickRoad(k){if(!Object.hasOwn(roads,k))return;state.road=k;state.dist=START;state.steerTest=false;state.steerAngle=0;last=0;if(state.camera==='iso'&&Math.abs(Math.abs(state.yaw)-1.01)<.14)state.yaw=state.bend?1.08:k==='leftdip'?-1.01:1.01;paintRoad();staticUI();}
 function fallback(message){
  note=message;canvas.hidden=true;
  const empty=$('sceneEmpty');
@@ -619,8 +627,11 @@ on('showTruck','change',e=>{state.truck=e.currentTarget.checked;if(truckShell)tr
  on('gradeMode','change',e=>{state.grade=['up','down','flat'].includes(e.currentTarget.value)?e.currentTarget.value:'up';state.steerTest=false;state.steerAngle=0;last=0;paintRoad();staticUI();});
 on('bendMode','change',e=>{
  state.bend=!!Path&&e.currentTarget.checked;state.steerTest=false;state.steerAngle=0;
- if(state.camera==='iso'&&(Math.abs(state.pitch-.49)<.015||Math.abs(state.pitch-.39)<.015))state.pitch=state.bend?.39:.49;
- if(state.dist>=END-.001){state.dist=-1.5;state.playing=!reduced.matches;}
+ if(state.camera==='iso'&&(Math.abs(state.pitch-.49)<.015||Math.abs(state.pitch-.36)<.015||Math.abs(state.pitch-.39)<.015)){
+  state.pitch=state.bend?.36:.49;
+  if(Math.abs(Math.abs(state.yaw)-1.01)<.18)state.yaw=state.bend?1.08:state.road==='leftdip'?-1.01:1.01;
+ }
+ if(state.dist>=END-.001){state.dist=START;state.playing=!reduced.matches;}
  last=0;paintRoad();staticUI();
 });
 for(const e of document.querySelectorAll('[data-road]'))e.addEventListener('click',()=>pickRoad(e.dataset.road));
@@ -661,7 +672,10 @@ function animate(t){
  const active=visible||readoutVisible||contextLost;
  if(!document.hidden&&(dirty||(active&&state.playing))){
   let finished=false;
-  if(state.playing&&last)state.dist=Math.min(END,state.dist+clamp((t-last)/1000,0,.05)*RATE*state.speed);
+  // This is a deterministic position-driven replay. Count actual visible
+  // elapsed time rather than dropping frames' time under rendering load;
+  // pagehide / visibility and offscreen observers reset the clock.
+  if(state.playing&&last)state.dist=Math.min(END,state.dist+Math.max(0,(t-last)/1000)*RATE*state.speed);
   if(state.dist>=END-.00001&&state.playing){state.playing=false;finished=true;}
   const f=setupPose(),box=renderer&&visible&&!contextLost?camFit(f):null;
   if(box){updatePins(box);renderer.render(scene,camera);rendered++;}
@@ -674,7 +688,7 @@ function animate(t){
 window.ChassisOverview=Object.freeze({wheelClearance,snapshot:()=>{
  const f=current||M.frame(state.road,state.dist,{bend:state.bend,grade:gradeMode()});
  return {road:state.road,distance:state.dist,speed:state.speed,axle:state.axle,camera:state.camera,playing:state.playing,power:state.power,bend:state.bend,truck:state.truck,truckRendered:truckShell?.group.visible||false,cargo:state.cargo,cargoRendered:cargo?.group.visible||false,cargoSpec:cargo?.spec||null,rendered,webgl:!contextLost,zoom:state.zoom,yaw:state.yaw,orbitPitch:state.pitch,steerTest:state.steerTest,steerAngle:state.steerAngle,status:'示意',
-  drawCalls:renderer?.info.render.calls||0,triangles:renderer?.info.render.triangles||0,...f,corners:f.corners.map(c=>({...c})),components:{...hardware,byAxle:hardware.byAxle.map(a=>({...a,corners:[...a.corners]}))}};
+  duration:DURATION,elapsed:(state.dist-START)/RATE,routeLength:END-START,drawCalls:renderer?.info.render.calls||0,triangles:renderer?.info.render.triangles||0,...f,corners:f.corners.map(c=>({...c})),components:{...hardware,byAxle:hardware.byAxle.map(a=>({...a,corners:[...a.corners]}))}};
 }});
 staticUI();requestAnimationFrame(animate);
 })();

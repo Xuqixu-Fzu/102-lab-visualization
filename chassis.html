@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="description" content="102实验室六轴整车底盘运动学展示。十二角单元、六台轴级电机泵，观察不同轮迹引起的各轴响应。">
   <title>六轴底盘总览 · 102 实验室</title>
-  <link rel="stylesheet" href="styles/chassis.css?v=chassis7">
+  <link rel="stylesheet" href="styles/chassis.css?v=23e6073c38fc">
 <link rel="stylesheet" href="styles/light-gradient.css?v=96c23f142075"></head>
 <body class="ch-page">
   <header class="ch-site">
@@ -19,7 +19,7 @@
   <main class="ch-main">
     <header class="ch-mast">
       <div><p class="ch-kicker">03 / 车辆系统</p><h1>六轴底盘总览</h1></div>
-      <p class="ch-scene-intro">从单轮到整车。<span>6 个轴模块</span><span>12 个角单元</span><span>6 台轴级电机泵</span></p>
+      <p class="ch-scene-intro">从单轮到整车。<span>6 个轴模块</span><span>12 个角单元</span><span>6 台轴级电机泵</span><span>129 m · 60 s</span></p>
     </header>
     <section class="ch-deck" aria-label="六轴底盘交互场景">
       <div class="ch-controlrow">
@@ -54,6 +54,10 @@
           <div id="roadRelief" class="ch-relief" role="img" aria-label="路面高程参考剖面，暖色为凸起，青色为凹陷，虚线为平路">
             <div class="ch-relief-legend"><b>路形</b><span><i></i>凸起</span><span><i></i>凹陷</span></div>
             <svg viewBox="0 0 148 40" aria-hidden="true"><path class="ch-relief-zero" d="M4 20H144"/><path id="reliefRise"/><path id="reliefDip"/></svg>
+            <div class="ch-grade-profile" id="gradeProfile" hidden aria-label="纵向坡面高程与当前行进位置">
+              <div><b>纵向坡面</b><span id="gradeExtent">0 – 14.1 m</span></div>
+              <svg viewBox="0 0 148 40" aria-hidden="true"><path class="ch-grade-datum" d="M4 34H144"/><path id="gradeProfileLine"/><line id="gradeCursor" x1="4" x2="4" y1="4" y2="36"/></svg>
+            </div>
           </div>
           <div class="ch-zoom" role="group" aria-label="缩放视图">
             <button type="button" id="zoomOut" aria-label="缩小">−</button><button type="button" id="zoomIn" aria-label="放大">+</button>
@@ -67,7 +71,7 @@
           <button type="button" id="replay" aria-label="从起点重播" title="从起点重播"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 8a6 6 0 1 1 1 6M4 8V4m0 4h4"/></svg></button>
         </div>
         <label class="ch-range" for="timeline"><span class="ch-sr">演示进度</span><input type="range" id="timeline" min="0" max="1" step=".01" value="0"></label>
-        <div class="ch-clock"><span>行进 <b id="positionDisplay">0.0 m</b></span><span>用时 <b id="timeDisplay">0.0 s</b></span></div>
+        <div class="ch-clock"><span>行进 <b id="positionDisplay">0.0 m</b></span><span>用时 <b id="timeDisplay">0.0 s</b><small class="ch-total-time"> / 60 s</small></span></div>
         <label class="ch-speed" for="speedRate"><span>倍速</span><select id="speedRate"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></label>
       </div>
     </section>
@@ -132,12 +136,12 @@
     <footer class="ch-foot"><b>运动学演示</b><span>轮迹起伏、相对行程与车架姿态由示意路面推演，非整车实测或动力学仿真。协同转向为运动学示意，暖、冷色等高线分别标出凸起和凹陷，不改变路面高度。透明车壳内按车厢比例展示风电叶片与鞍座；货载可独立显隐，轴特写自动弱化货载。山路高程和坡度为场景设定，轮迹起伏以所在坡面为零。每轴供油、回油独立，缸口颜色只区分油管。泵体转动不表示实测流量或转速。</span></footer>
   </main>
   <script defer src="vendor/three.min.js?v=chassis1"></script>
-  <script defer src="app/chassis-path.js?v=chassis5"></script>
-  <script defer src="app/chassis-motion.js?v=198eb8b74fc5"></script>
+  <script defer src="app/chassis-path.js?v=960f685e88b5"></script>
+  <script defer src="app/chassis-motion.js?v=667b4f007560"></script>
   <script defer src="app/chassis-finish.js?v=chassis5"></script>
   <script defer src="app/chassis-shell.js?v=chassis6"></script>
-  <script defer src="app/chassis-landscape.js?v=77b5f01fb3c6"></script>
+  <script defer src="app/chassis-landscape.js?v=e6436922302d"></script>
   <script defer src="app/chassis-cargo.js?v=df663743f2ce"></script>
-  <script defer src="app/chassis.js?v=b5eafcd47e6a"></script>
+  <script defer src="app/chassis.js?v=d9a77d77e55d"></script>
 </body>
 </html>

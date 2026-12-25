@@ -249,3 +249,13 @@
 .ch-page .ch-jump-readings{font-weight:650;color:#d1dfd4;white-space:nowrap;min-height:28px;display:inline-flex;align-items:center;}
 .ch-jump-readings:hover{text-decoration:underline;}
 #modelReadout{scroll-margin-top:12px;}
+
+.ch-grade-profile{border-top:1px solid #b5c8cf;padding-top:5px;margin-top:2px}
+.ch-grade-profile>div{display:flex;justify-content:space-between;align-items:center;gap:4px;color:#35596b;font-size:10.5px;white-space:nowrap}
+.ch-grade-profile b{font-weight:650;color:#245b63}
+.ch-grade-profile svg{display:block;width:100%;max-height:38px}
+.ch-grade-datum{fill:none;stroke:#92a8b0;stroke-width:.9;stroke-dasharray:2 2}
+#gradeProfileLine{fill:none;stroke:#1d777f;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#gradeCursor{stroke:#ad762e;stroke-width:1.5;opacity:.95}
+.ch-total-time{font-size:11px;color:#527587;font-weight:500;white-space:nowrap}
+@media(max-width:600px){.ch-grade-profile>div{font-size:9px}.ch-grade-profile svg{max-height:29px}.ch-total-time{font-size:10px}}
