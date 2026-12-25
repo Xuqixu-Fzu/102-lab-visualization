@@ -1,0 +1,276 @@
+/* 102 vehicle digital twin · light gradient interface.
+   Shared by the home / corner / bench / chassis views.
+   Pressure, pump, road sign and physical 3D materials stay under their existing controls. */
+:root{
+  color-scheme:light;
+  --base:#e9f1f5;--panel:#f6f9fb;--surface:#e9f2f5;--edge:#ccdde5;
+  --ink:#233e50;--muted:#4e6b7d;--accent:#177b7d;--dim:#557182;
+  --ui-page:linear-gradient(145deg,#f0f6fa 0%,#e8f1f5 52%,#e3efee 100%);
+  --ui-head:linear-gradient(110deg,#f8fcff 0%,#e6eff7 50%,#dcefeb 100%);
+  --ui-panel:linear-gradient(155deg,#fcfdff 0%,#edf4f7 100%);
+  --ui-control:linear-gradient(180deg,#fff,#f2f7fa);
+  --ui-selected:linear-gradient(115deg,#d8eeed,#e1ecfa);
+  --ui-action:linear-gradient(125deg,#176a76,#21807e);
+  --ui-stage:radial-gradient(ellipse at 51% 37%,#f4f8fb 0%,#e1ecf2 43%,#c8d9e1 100%);
+  --ui-float:linear-gradient(140deg,rgba(255,255,255,.97),rgba(233,242,247,.96));
+  --ui-ink:#233e50;--ui-soft:#476779;--ui-outline:#c8d9e3;--ui-focus:#176f7b;
+  --ui-shadow:0 4px 18px rgba(33,68,89,.10);
+}
+html,body{background:var(--ui-page);color:var(--ink)}
+button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline-color:var(--ui-focus)}
+button:disabled{opacity:.50}
+.iconBtn{background:var(--ui-control);border-color:#bdced9;color:#315d71}
+.iconBtn[aria-pressed=true]{color:#155c65;background:var(--ui-selected);border-color:#86b9c0}
+.seg{background:#e5edf3;border-color:#c7d9e4;box-shadow:inset 0 1px 2px #2c516211}
+.seg button{color:#3a6174}
+.seg button[aria-pressed=true]{
+  background:var(--ui-selected);color:#164f60;
+  box-shadow:inset 0 0 0 1px #90bec5,0 1px 3px #325f7318;font-weight:650;
+}
+.seg button[aria-pressed=true] .icon{color:#1e7681}
+.play{background:var(--ui-action);box-shadow:0 3px 10px #27778028}
+.play::before{background:#fff}
+.transport .iconBtn{color:#3f677a;background:transparent}
+h1,h2,h3{color:#1d3b50}
+.kicker{color:#26757f}.kicker i{background:#478f99}
+h2 .icon{color:#267c86}h2 small{color:#527180}
+input[type=range]::-webkit-slider-thumb{background:#177d85;border-color:#f6fdff;box-shadow:0 0 0 1px #338a9655,0 2px 5px #315b702a}
+input[type=range]::-moz-range-thumb{background:#177d85;border-color:#f6fdff;box-shadow:0 0 0 1px #338a9655}
+input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#2b8a90 0 var(--progress,0%),#cbdae4 var(--progress,0%) 100%)}
+input[type=range]::-moz-range-track{background:linear-gradient(90deg,#2b8a90 0 var(--progress,0%),#cbdae4 var(--progress,0%) 100%)}
+input[type=checkbox],input[type=radio]{accent-color:#287f86}
+.scene{background:var(--ui-stage)}
+/* This is the translucent-canvas UI backdrop, not a material or pressure recolour. */
+.scene::after{background:linear-gradient(180deg,#ffffff18,transparent 18%,transparent 84%,#8296a322)}
+.hint{color:#365b6d;text-shadow:0 0 3px #fff}
+@media(hover:hover){
+  button:hover,summary:hover{color:#1c5a68}
+  .iconBtn:hover,.seg button:not([aria-pressed=true]):hover{background:#dcecf1;color:#1a6070}
+  .play:hover{background:linear-gradient(125deg,#135d69,#1b716e);color:transparent;box-shadow:0 3px 12px #27778038}
+}
+
+/* Common navigation — a cool white-to-teal gradient, not a dark dashboard. */
+.pageHead,.ch-page .ch-site{
+  background:var(--ui-head);color:#224354;border-bottom-color:#c4d7e1;
+  box-shadow:0 2px 8px rgba(29,65,82,.075);
+}
+.monogram{color:#257b85}
+.wordmark{border-left-color:#bdcfd9}
+.wordmark strong{color:#26475a}
+.wordmark span{color:#4d7080}
+.labTabs button,.labTabs .chassis-tab{color:#3b5e70}
+.labTabs button:hover,.labTabs .chassis-tab:hover,.labTabs .chassis-tab:focus-visible{color:#0d626d}
+.labTabs button[aria-pressed=true]{
+  color:#145b67;background:linear-gradient(0deg,#c8e4e977,transparent 65%);
+  font-weight:650;
+}
+.labTabs button:after{background:#228589}
+.status span{color:#426779}
+.status span i{background:#2f9887;box-shadow:0 0 0 3px #70bcae30}
+.status .iconBtn{color:#345d71}
+.status .iconBtn:hover{background:#dcecf0}
+#cornerPage{background:var(--ui-page)}
+.cornerLoad,#comboError{background:radial-gradient(ellipse,#f9fcfe,#dce9ef 83%);color:#3f6579}
+.cornerLoad i,#comboError:before{border-color:#afc9d4;border-top-color:#278289;border-right-color:#278289}
+#comboError button{color:#216a75;border-color:#90bfc5;background:var(--ui-control)}
+
+/* Corner: laid out exactly as before, with readable scientific annotation. */
+.modelArea{background:var(--ui-panel)}
+.scene-top h1{color:#244457;text-shadow:0 1px 2px #ffffffb0}
+.scene-top .camWrap .iconBtn[aria-pressed=true]{background:var(--ui-selected)}
+.sceneLabel{background:var(--ui-stage);color:#315869}
+#leaders{stroke:#487c91}
+#leaders path{stroke-opacity:.82}
+#leaders circle{fill:#26888c;stroke:#f6fdff}
+.callout{color:#244356;background:#f7fcffe0;border:1px solid #bfd1dc98;border-radius:4px;padding:3px 5px;text-shadow:none;box-shadow:0 1px 4px #31516b0e}
+.callout b{font-weight:650}
+.callout small{color:#43687a}
+.scene-bottom,.legend{color:#34586b}
+.scene-bottom .legend,.scene-bottom .hint{background:rgba(246,251,253,.93);border:1px solid #b9cbd7;border-radius:4px;padding:5px 7px;text-shadow:none}
+.legend i,.legend i.oilRamp,.oilSample{box-shadow:inset 0 0 0 1px #657d8555,0 0 0 1px #ccdbe0}
+.legend .lineKey::before{border-color:#26838a}
+.roadDock{background:var(--ui-panel);border-color:#cadbe4}
+.profile{background:repeating-linear-gradient(90deg,#aac4d13c 0 1px,transparent 1px 5%),linear-gradient(180deg,#f4f8fa,#e9f1f5)}
+#terrain stop{stop-color:#348f9a}
+#routePath{stroke:#277f8a}
+#routeCursor{stroke:#1b627b}
+#routeDot{fill:#176b7a}
+.profile svg > path[stroke="#425460"]{stroke:#859fae}
+.stations,.ticks,.pressure-scale{color:#4c6c80}
+.stations button{color:#385d73}
+.stations button em{color:#527182}
+.distance{color:#4a6b7e}
+.distance output{color:#21465d}
+aside{background:var(--ui-panel);border-color:#c9dbe3}
+aside>section{border-bottom-color:#d4e2e9}
+aside>section.pressure{background:linear-gradient(135deg,#eff7f8,#f7fafc)}
+.modes button[aria-pressed=true]{background:var(--ui-selected);color:#145764;font-weight:700}
+.steer,.switch,.metrics span,.pRow span{color:#385b6f}
+.steer i{color:#517183}
+.steer output,.platform b{color:#166e7a}
+.metrics b,.pRow b{color:#25495e}
+.platform{border-top-color:#bdd2de}
+#absoluteHeight{color:#526f7e}
+.knob:after{background:#7795a6}
+.switch i{background:#c5d5de}
+.switch i:before{background:white;box-shadow:0 1px 3px #31516a3b}
+.switch input:checked+i{background:#30888e}
+.switch input:checked+i:before{background:#fff}
+.switch input:focus-visible+i{outline-color:#176f7b}
+.steerPressurePair>div{background:linear-gradient(145deg,#e4eff4,#f6f9fb);border:1px solid #d0dfe7}
+.steerPressurePair span{color:#385e72}
+.steerPressurePair output{color:#224b62}
+.pRow em{color:#5a7584}
+.pBar{background:#cfdee7}
+.pBar i{box-shadow:inset 0 0 0 1px #51687322}
+.noteLink{color:#486b80;background:#edf4f7}
+.noteLink:hover{background:#e2eef2}
+dialog{background:var(--ui-panel);border-color:#b8d0dc;color:#24475c;box-shadow:0 12px 40px #2146602b}
+dialog::backdrop{background:#2947586b;backdrop-filter:none}
+dialog p{color:#3c6074}
+
+/* Two-rig bench: same timing, same signal chips and pressure-ramp semantics. */
+#combinedPage{background:var(--ui-page)}
+.bench{background:var(--ui-panel)}
+.overviewTools .seg{background:#e5eef4}
+.overviewRig button[aria-pressed=true]{background:var(--ui-selected);color:#125862}
+.setting>span,.overviewControls label>span{color:#426579}
+.combinedScene{background:var(--ui-stage)}
+.combinedScene:after{background:linear-gradient(0deg,#a1b7c22b,transparent 17%)}
+.rigPills span{background:var(--ui-float);border-color:#c0d3df;color:#2d5168;box-shadow:0 2px 8px #2d52751b}
+.overviewControls{background:var(--ui-panel);border-color:#d0e0e8}
+.overviewTime>span{color:#527386}.overviewTime b{color:#204f67}
+.overviewControls select{background:var(--ui-control);border-color:#b7cfdc;color:#31576b}
+.overviewRead{background:linear-gradient(150deg,#f9fcfe,#eef5f7)}
+.overviewRead summary b{color:#214e63}
+.overviewRead summary span{color:#526f81}
+.overviewReadings{border-color:#d1e0e8}
+.overviewReadHead{color:#24546c}
+.overviewReadHead span,.overviewNeutral,.overviewBoundary,.pressureRole{color:#4e6f81}
+.comboRead>p,.comboRead div>p{color:#385d74}
+.overviewBranches>div>span{color:#4c6c80}
+.comboPressureLegend{color:#436b7d}
+.pressureToneKeys,.comboAbsScale{color:#426778}
+.comboAbsScale b{color:#2b526a}
+.pDot,.inkKey,.recPressure b:before{box-shadow:inset 0 0 0 1px #607d8d45,0 0 0 1px #cbdbe2}
+.comboRead .pMeter{background:#cbdde7}
+.frameTools,.frameTimes{color:#4b6d80}
+.frameTimes b{color:#224b62}
+#comboSourceWarning.frameWarning{color:#875719!important}
+.copyFrame{background:var(--ui-control);color:#2d6074;border-color:#bad2dd}
+.copyFrame:hover{background:#dfedf2;border-color:#8fb8c7}
+.frameStatus{color:#216e70}
+.frameFallback input{background:#fcfeff;color:#2a5166;border-color:#aec8d6}
+.overviewOil{color:#365e70}
+.overviewOil input,.supplyToggle input{accent-color:#287f86}
+.steerOilNote,.sceneOilScale,.suspMarker,.recPressure{
+  background:var(--ui-float);color:#2b5067;border-color:#b6ced9;box-shadow:0 2px 8px #254b6514;
+}
+.suspMarker::before{background:#58899a}
+.recPressure>small{color:#42687e}
+.recPressure .rpValues{color:#486f81}
+.recPressure b{color:#254e64}
+.recordLines path{stroke:#58849a;stroke-opacity:.82}
+.sceneOilScale i,.pressureTones .inkRamp{box-shadow:0 0 0 1px #8c9eaa66}
+.supplyMonitor{border-bottom-color:#d2e1e9}
+.supplyToggle{color:#3a6074}
+.supplyRead{background:var(--ui-control);border-color:#c1d7e1;color:#254b61;box-shadow:0 1px 3px #355b6c10}
+.supplyRead b{color:#254b61}
+.supplyKey{color:#1e7778}.supplyRead.p2 .supplyKey{color:#90632e}
+.supplyUnit,.supplyRead small,.supplyLegend{color:#506f82}
+.supplyRead small{border-left-color:#c5d8e2}
+.supplyTags span,.valveTags span{background:var(--ui-float);color:#206a78;border-color:#9dbdcc}
+.supplyTags span.p2,.valveTags .p2{color:#8a5a24;border-color:#c9b593}
+.supplyTags .return{color:#4b697a}
+@media(min-width:651px){.supplyRead b{font-size:15px}}
+
+/* Chassis: only panel and label presentation; the opaque 3D background is preserved. */
+.ch-page{
+  color-scheme:light;
+  --ch-ink:#23435a;--ch-dim:#496d80;--ch-muted:#597786;
+  --ch-seam:#cbdde6;--ch-deck:#f3f8fa;--ch-base:#eaf2f6;
+  --ch-active:#196f7a;--ch-warm:#966023;
+  background:var(--ui-page);color:var(--ch-ink);
+}
+.ch-page :is(button,a,input,select,canvas):focus-visible{outline-color:#176f7b}
+.ch-id b{color:#217c87}.ch-id span{color:#385f72}
+.ch-global a{color:#466d80}
+.ch-global a:hover{color:#176777}
+.ch-global a[aria-current]{color:#175c68;background:linear-gradient(0deg,#c8e4e977,transparent 65%)}
+.ch-global a[aria-current]::after{background:#23848a}
+.ch-global-caption{color:#52788a}
+.ch-kicker{color:#277c82}
+.ch-mast h1{color:#24475c}
+.ch-scene-intro{color:#3a6277}
+.ch-deck{background:var(--ui-panel);border-color:#bfd5e0;box-shadow:var(--ui-shadow);border-radius:8px}
+.ch-controlrow,.ch-transport,.ch-scenefoot{background:var(--ui-panel)}
+.ch-page button{color:#3e6175}
+.ch-page button:hover{background:#e2eef3;color:#1b596c}
+.ch-road button{color:#3c6579}
+.ch-road button[aria-pressed="true"]{background:var(--ui-selected);color:#155764;border-color:#88bac2;font-weight:650}
+.ch-power{color:#3b6377}
+.ch-power input,.ch-range input{accent-color:#23818a}
+.ch-status,.ch-cameras,.ch-zoom{
+  background:var(--ui-float);border-color:#bfd2d9;color:#2d5369;box-shadow:0 2px 7px #21445616;
+}
+.ch-status::before{background:#b58344}
+.ch-status[data-active="true"]::before{background:#309386}
+.ch-cameras button[aria-pressed="true"]{background:var(--ui-selected);color:#165766;border-color:#91bdc5}
+.ch-page .scenePin{
+  background:var(--ui-float);color:#2a5168;border-color:#b4c9d2;box-shadow:0 2px 7px #2e4d6425;
+}
+.ch-page .scenePin.selected{background:linear-gradient(140deg,#f6e9cf,#f6eddf);color:#7b4c16;border-color:#c6a570}
+.ch-keyhint{color:#4d7082}
+.ch-fallback{background:var(--ui-stage);color:#35596d}
+.ch-fallback text{fill:#3b5f73}
+#playToggle{background:var(--ui-action);border-color:#217984;color:white}
+#playToggle:hover{background:linear-gradient(125deg,#115967,#196d73);color:white}
+#replay{color:#376578}
+.ch-clock b{color:#244e65}
+.ch-speed select{background:var(--ui-control);border-color:#b9d0dc;color:#30576a}
+.ch-inspect{border-color:#d0e1e9}
+.ch-axishead h2{color:#244c62}.ch-axishead span{color:#4b7183}
+.ch-axles button{background:var(--ui-control);border-color:#c4d8e2;color:#3e6578}
+.ch-axles button[aria-pressed="true"]{background:linear-gradient(125deg,#f2e3c7,#f7ede1);border-color:#c8a272;color:#79501e}
+.ch-road-note,.ch-axis-nav .ch-track-key{color:#486c7d}
+.ch-foot{color:#4c6e80}.ch-foot b{color:#8b5a27}
+.ch-page .ch-steer-check{background:var(--ui-control);border-color:#b9d1dc;color:#385f74}
+.ch-page .ch-steer-check[aria-pressed="true"]{background:#f4ead8;border-color:#c6a67d;color:#805421}
+.ch-steer-tools{background:#edf4f7;border-color:#c3d7e0}
+.ch-steer-range label,.ch-steer-tools p{color:#4c7183}
+.ch-steer-range input,.ch-bend input{accent-color:#a7783f}
+.ch-steer-range output,.ch-bend:has(input:checked){color:#8a5921}
+.ch-vehicle-tools .ch-power:hover{color:#155f71}
+.ch-readings .ch-bend-read dd{color:#345d73}
+.ch-relief{background:var(--ui-float);border-color:#bfd2d9;color:#315569;box-shadow:0 2px 6px #24495d1b}
+.ch-relief-legend b{color:#244e64}
+.ch-relief-legend i{background:#be874e}
+.ch-relief-legend span:last-child i{background:#5aadc0}
+.ch-relief-zero{stroke:#819dab}
+#reliefRise{stroke:#aa743b}#reliefDip{stroke:#3f91a4}
+.ch-readout{background:var(--ui-panel);border-color:#c1d8e2;box-shadow:0 2px 8px #28516610}
+.ch-readout-head{background:linear-gradient(120deg,#e3eff5,#e0f0ee);border-bottom-color:#c3dbe2}
+.ch-readout-head>div:first-child span,.ch-readout-mode span{color:#4a7184}
+.ch-readout-head b{color:#885820}
+#axleMode{color:#1d6570}
+.ch-paired thead th{background:#eaf2f7;color:#315b70;border-bottom-color:#c9dce6}
+.ch-paired thead th:nth-child(2){color:#527387}
+.ch-paired tbody th{color:#3c6579}
+.ch-paired tbody tr+tr :is(th,td){border-top-color:#d8e5eb}
+.ch-num{color:#1d4860}.ch-unit{color:#526f80}
+.ch-gauge[data-sign="positive"]{--bar-tone:#a46b2a}
+.ch-gauge[data-sign="negative"]{--bar-tone:#267d91}
+.ch-pair-stroke .ch-gauge[data-sign="positive"]{--bar-tone:#377d55}
+.ch-pair-stroke .ch-gauge[data-sign="negative"]{--bar-tone:#5473ac}
+.ch-bar{background:#d3e1e8}.ch-bar::before{background:#8ca9b8}
+.ch-bar i{background:var(--bar-tone,#829faf)}
+.ch-attitude{background:#eaf3f5;border-left-color:#c7dce5}
+.ch-attitude h3{color:#2c576b}
+.ch-attitude dt{color:#527589}
+.ch-attitude dl>div+div{border-color:#cbdfe8}
+.ch-readout .ch-readout-note{border-top-color:#d1e2e9;color:#4c7081}
+.ch-axis-tracks::before{background:#a0b9c7}
+.ch-axis-tracks i{background:#a96f32}
+.ch-axis-tracks i[data-sign="negative"]{background:#318b9e}
+.ch-page .ch-jump-readings{color:#276e7a}
+@media(max-width:540px){.ch-attitude{border-left:0;border-top-color:#c7dce5}.ch-attitude dl>div+div{border-left-color:#cbdfe8}}
